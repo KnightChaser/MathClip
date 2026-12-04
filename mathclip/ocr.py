@@ -3,6 +3,8 @@
 import json
 from pathlib import Path
 
+from .latex import normalize_ocr_text
+
 
 def vendor_path(*parts):
     return Path(__file__).resolve().parent.parent.joinpath("vendor", *parts)
@@ -56,7 +58,7 @@ class Pix2TextEngine:
             if token == self._end:
                 latex = self._tokenizer.decode(tokens[1:], skip_special_tokens=True)
                 if latex := latex.strip():
-                    return latex
+                    return normalize_ocr_text(latex)
                 raise ValueError("The model returned an empty formula.")
             tokens.append(token)
         raise ValueError("The formula exceeded the transcription length limit.")

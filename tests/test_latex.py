@@ -1,0 +1,36 @@
+import unittest
+
+from mathclip.latex import normalize_ocr_text
+
+
+class NormalizeOCRTextTests(unittest.TestCase):
+    def test_boxed_prose_keeps_the_rest_of_the_formula(self):
+        self.assertEqual(
+            normalize_ocr_text(
+                r"\boxed { U \mathrm { ~ i s ~ o p e n ~ } \iff U \in \tau }"
+            ),
+            r"\boxed { U \text{ is open } \iff U \in \tau }",
+        )
+
+    def test_normalizes_several_prose_groups(self):
+        self.assertEqual(
+            normalize_ocr_text(r"x\mathrm{~is~closed~}\\\mathrm{~is~nonempty~}"),
+            r"x\text{ is closed }\\\text{ is nonempty }",
+        )
+
+    def test_keeps_math_fonts_and_ambiguous_groups(self):
+        for latex in (
+            r"\mathrm{d}x",
+            r"x_{\mathrm{max}}",
+            r"\mathrm{Re}",
+            r"\mathrm{a~b}",
+            r"\mathrm{sin~cos}",
+            r"\mathrm{~x_1~x_2~}",
+            r"\mathrm{~Na~Cl~}",
+            r"\mathrm{~is~{o p e n}~}",
+            r"\text{is open}",
+            r"\\mathrm{~is~open~}",
+            r"% \mathrm{~is~open~}",
+        ):
+            with self.subTest(latex=latex):
+                self.assertEqual(normalize_ocr_text(latex), latex)
