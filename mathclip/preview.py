@@ -43,7 +43,7 @@ _HTML = """<!doctype html>
   .image-measure .katex-html > .tag { position: static; margin-left: 1em; }
   @media print {
     body { padding: PRINT_MARGINpx; print-color-adjust: exact; }
-    main { min-height: 0; width: max-content; overflow: visible; }
+    main { min-height: 0; width: max-content; overflow: visible; outline: none; }
     .katex-display { margin: 0; }
     .katex-display > .katex { text-align: left; }
     .katex-html > .tag { position: static; margin-left: 1em; }
