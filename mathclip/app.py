@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QMainWindow,
     QMenu,
+    QMessageBox,
     QPlainTextEdit,
     QPushButton,
     QSplitter,
@@ -24,6 +25,7 @@ from PySide6.QtWidgets import (
 
 from .capture import DesktopSelection, enable_per_monitor_dpi
 from .ocr import Pix2TextEngine
+from .outputs import UnicodeFidelity, to_markdown, to_unicode
 from .preview import FormulaPreview
 
 _USER32 = ctypes.windll.user32
@@ -100,6 +102,7 @@ class ReviewWindow(QMainWindow):
         self._selecting = False
         self._was_visible = False
         self._raw = ""
+        self._clipboard_request = 0
         self.setWindowTitle("MathClip")
         self.resize(900, 620)
         self.setMinimumSize(650, 480)
@@ -119,6 +122,18 @@ class ReviewWindow(QMainWindow):
         self._reset.clicked.connect(lambda: self._editor.setPlainText(self._raw))
         self._copy = QPushButton("Copy LaTeX")
         self._copy.clicked.connect(self._copy_latex)
+        self._copy_unicode_button = QPushButton("Copy Unicode")
+        self._copy_unicode_button.clicked.connect(self._copy_unicode)
+        self._copy_inline = QPushButton("Copy Markdown inline")
+        self._copy_inline.clicked.connect(lambda: self._copy_markdown(block=False))
+        self._copy_block = QPushButton("Copy Markdown block")
+        self._copy_block.clicked.connect(lambda: self._copy_markdown(block=True))
+        self._text_copy_buttons = (
+            self._copy,
+            self._copy_unicode_button,
+            self._copy_inline,
+            self._copy_block,
+        )
         self._editor = QPlainTextEdit()
         self._editor.setAccessibleName("LaTeX source")
         self._editor.setPlaceholderText(
@@ -146,7 +161,8 @@ class ReviewWindow(QMainWindow):
         actions = QHBoxLayout()
         actions.addWidget(self._reset)
         actions.addStretch()
-        actions.addWidget(self._copy)
+        for button in self._text_copy_buttons:
+            actions.addWidget(button)
         previews = QSplitter()
         previews.addWidget(self._panel("Original capture", self._original))
         previews.addWidget(self._panel("Rendered preview", self._preview))
@@ -226,7 +242,7 @@ class ReviewWindow(QMainWindow):
         self._raw = latex
         self._editor.setPlainText(latex)
         self._editor.setFocus()
-        self._status.setText("Review the transcription, then copy the LaTeX.")
+        self._status.setText("Review the transcription, then choose a copy format.")
 
     def _failed(self, message):
         self._status.setText(message)
@@ -234,10 +250,13 @@ class ReviewWindow(QMainWindow):
 
     def _sync_controls(self):
         busy = self._ocr.isRunning()
-        self._capture.setEnabled(not busy)
+        available = not busy
+        self._capture.setEnabled(available)
         self._editor.setReadOnly(busy)
         self._reset.setEnabled(not busy and bool(self._raw))
-        self._copy.setEnabled(not busy and bool(self._editor.toPlainText().strip()))
+        has_source = bool(self._editor.toPlainText().strip())
+        for button in self._text_copy_buttons:
+            button.setEnabled(available and has_source)
 
     def _edit_changed(self):
         self._preview.show_formula("")
@@ -248,15 +267,85 @@ class ReviewWindow(QMainWindow):
         self._preview.show_formula(self._editor.toPlainText().strip())
 
     def _copy_latex(self):
+        self._copy_text(self._editor.toPlainText().strip(), "LaTeX")
+
+    def _copy_markdown(self, *, block):
+        latex = self._editor.toPlainText().strip()
+        if latex:
+            name = "Markdown block" if block else "Markdown inline"
+            self._copy_text(to_markdown(latex, block=block), name)
+
+    def _copy_unicode(self):
         latex = self._editor.toPlainText().strip()
         if not latex or self._ocr.isRunning():
             return
+        output = to_unicode(latex)
+        warning = "\n".join(output.warnings)
+        if output.fidelity is UnicodeFidelity.UNSUPPORTED:
+            QMessageBox.warning(self, "Unicode copy unavailable", warning)
+            return
+        if output.fidelity is UnicodeFidelity.APPROXIMATE:
+            message = QMessageBox(self)
+            message.setIcon(QMessageBox.Icon.Warning)
+            message.setWindowTitle("Confirm Unicode copy")
+            message.setTextFormat(Qt.TextFormat.PlainText)
+            message.setText(
+                "This Unicode conversion changes the formula's layout or styling."
+            )
+            message.setInformativeText(warning)
+            message.setDetailedText(output.text)
+            copy = message.addButton("Copy Unicode", QMessageBox.ButtonRole.AcceptRole)
+            cancel = message.addButton(QMessageBox.StandardButton.Cancel)
+            message.setDefaultButton(cancel)
+            message.exec()
+            if (
+                message.clickedButton() != copy
+                or latex != self._editor.toPlainText().strip()
+            ):
+                return
+        self._copy_text(output.text, "Unicode")
+
+    def _copy_text(self, text, label):
+        if not text or self._ocr.isRunning():
+            return
         clipboard = self._app.clipboard()
-        clipboard.setText(latex)
-        if clipboard.text() == latex:
-            self._status.setText("LaTeX copied.")
-        else:
-            self._status.setText("Windows could not write to the clipboard. Try again.")
+        self._write_clipboard(
+            lambda: clipboard.setText(text),
+            lambda: clipboard.text() == text,
+            f"{label} copied.",
+        )
+
+    def _write_clipboard(self, write, verify, success):
+        self._clipboard_request += 1
+        request = self._clipboard_request
+
+        def attempt(remaining):
+            write()
+            if verify():
+                self._status.setText(success)
+                return
+            if remaining == 0:
+                self._status.setText(
+                    "Windows could not write to the clipboard. Try again."
+                )
+                return
+            sequence = _USER32.GetClipboardSequenceNumber()
+
+            def retry():
+                if request != self._clipboard_request:
+                    return
+                if verify():
+                    self._status.setText(success)
+                elif sequence == _USER32.GetClipboardSequenceNumber():
+                    attempt(remaining - 1)
+                else:
+                    self._status.setText(
+                        "The clipboard changed before copying completed."
+                    )
+
+            QTimer.singleShot(65, self, retry)
+
+        attempt(3)
 
     def _tray_activated(self, reason):
         if reason == QSystemTrayIcon.ActivationReason.DoubleClick:
