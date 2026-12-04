@@ -1,0 +1,307 @@
+"""MathClip review window, tray commands, and capture-to-copy coordination."""
+
+import ctypes
+import sys
+from ctypes import wintypes
+
+from PIL.ImageQt import ImageQt
+from PySide6.QtCore import QAbstractNativeEventFilter, Qt, QThread, QTimer, Signal
+from PySide6.QtGui import QFontDatabase, QPixmap
+from PySide6.QtWidgets import (
+    QApplication,
+    QHBoxLayout,
+    QLabel,
+    QMainWindow,
+    QMenu,
+    QPlainTextEdit,
+    QPushButton,
+    QSplitter,
+    QStyle,
+    QSystemTrayIcon,
+    QVBoxLayout,
+    QWidget,
+)
+
+from .capture import DesktopSelection, enable_per_monitor_dpi
+from .ocr import Pix2TextEngine
+from .preview import FormulaPreview
+
+_USER32 = ctypes.windll.user32
+_HOTKEY = 0x4D43
+_WM_HOTKEY = 0x0312
+
+
+class CaptureHotkey(QAbstractNativeEventFilter):
+    def __init__(self, capture):
+        super().__init__()
+        self.capture = capture
+
+    def nativeEventFilter(self, event_type, message):
+        if bytes(event_type) in (b"windows_dispatcher_MSG", b"windows_generic_MSG"):
+            value = wintypes.MSG.from_address(int(message))
+            if value.message == _WM_HOTKEY and value.wParam == _HOTKEY:
+                QTimer.singleShot(0, self.capture)
+                return True, 0
+        return False, 0
+
+
+class _OCRThread(QThread):
+    recognized = Signal(str)
+    failed = Signal(str)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.image = None
+        self._engine = None
+
+    def run(self):
+        try:
+            if self._engine is None:
+                self._engine = Pix2TextEngine()
+            self.recognized.emit(self._engine.recognize(self.image))
+        except Exception as error:
+            self.failed.emit(f"OCR failed. {error}")
+        finally:
+            self.image = None
+
+
+class _OriginalView(QLabel):
+    def __init__(self):
+        super().__init__("The selected image will appear here.")
+        self.setAccessibleName("Original formula image")
+        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.setMinimumSize(220, 150)
+        self.setStyleSheet("background:#f4f6fa;color:#344054;border:1px solid #d9e0eb")
+        self._original = QPixmap()
+
+    def set_image(self, image):
+        self._original = QPixmap.fromImage(ImageQt(image))
+        self._scale()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._scale()
+
+    def _scale(self):
+        if not self._original.isNull():
+            self.setPixmap(
+                self._original.scaled(
+                    self.size(),
+                    Qt.AspectRatioMode.KeepAspectRatio,
+                    Qt.TransformationMode.SmoothTransformation,
+                )
+            )
+
+
+class ReviewWindow(QMainWindow):
+    def __init__(self, app):
+        super().__init__()
+        self._app = app
+        self._selecting = False
+        self._was_visible = False
+        self._raw = ""
+        self.setWindowTitle("MathClip")
+        self.resize(900, 620)
+        self.setMinimumSize(650, 480)
+        self._selector = DesktopSelection(self)
+        self._selector.selected.connect(self._start_ocr)
+        self._selector.cancelled.connect(self._capture_cancelled)
+        self._ocr = _OCRThread(self)
+        self._ocr.recognized.connect(self._recognized)
+        self._ocr.failed.connect(self._failed)
+        self._ocr.finished.connect(self._sync_controls)
+
+        icon = self.style().standardIcon(QStyle.StandardPixmap.SP_DesktopIcon)
+        self.setWindowIcon(icon)
+        self._capture = QPushButton("Capture area")
+        self._capture.clicked.connect(self.capture)
+        self._reset = QPushButton("Reset to OCR")
+        self._reset.clicked.connect(lambda: self._editor.setPlainText(self._raw))
+        self._copy = QPushButton("Copy LaTeX")
+        self._copy.clicked.connect(self._copy_latex)
+        self._editor = QPlainTextEdit()
+        self._editor.setAccessibleName("LaTeX source")
+        self._editor.setPlaceholderText(
+            "Capture a formula to transcribe it, or type LaTeX."
+        )
+        self._editor.setFont(
+            QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)
+        )
+        self._original = _OriginalView()
+        self._preview = FormulaPreview()
+        self._preview_note = QLabel()
+        self._preview_note.setWordWrap(True)
+        self._preview.error_changed.connect(self._preview_note.setText)
+        self._status = QLabel("Choose Capture area to select a formula.")
+        self._status.setAccessibleName("MathClip status")
+        self._status.setWordWrap(True)
+        self._preview_timer = QTimer(self, singleShot=True, interval=200)
+        self._preview_timer.timeout.connect(self._update_preview)
+        self._editor.textChanged.connect(self._edit_changed)
+
+        header = QHBoxLayout()
+        header.addWidget(self._capture)
+        header.addStretch()
+        header.addWidget(QLabel("Ctrl+Alt+M"))
+        actions = QHBoxLayout()
+        actions.addWidget(self._reset)
+        actions.addStretch()
+        actions.addWidget(self._copy)
+        previews = QSplitter()
+        previews.addWidget(self._panel("Original capture", self._original))
+        previews.addWidget(self._panel("Rendered preview", self._preview))
+        previews.setSizes([450, 450])
+
+        body = QWidget()
+        layout = QVBoxLayout(body)
+        layout.setContentsMargins(20, 16, 20, 16)
+        layout.setSpacing(10)
+        layout.addLayout(header)
+        layout.addWidget(previews, 3)
+        layout.addWidget(self._preview_note)
+        editor_label = QLabel("&LaTeX source")
+        editor_label.setBuddy(self._editor)
+        layout.addWidget(editor_label)
+        layout.addWidget(self._editor, 2)
+        layout.addLayout(actions)
+        layout.addWidget(self._status)
+        self.setCentralWidget(body)
+
+        self._tray = QSystemTrayIcon(icon, self)
+        self._tray.setToolTip("MathClip")
+        self._tray_menu = QMenu(self)
+        self._tray_menu.addAction("Capture area", self.capture)
+        self._tray_menu.addAction("Open review", self.open_review)
+        self._tray_menu.addSeparator()
+        self._tray_menu.addAction("Exit", self.exit_app)
+        self._tray.setContextMenu(self._tray_menu)
+        self._tray.activated.connect(self._tray_activated)
+        self._tray.show()
+        self._sync_controls()
+
+    @staticmethod
+    def _panel(title, widget):
+        panel = QWidget()
+        layout = QVBoxLayout(panel)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(QLabel(title))
+        layout.addWidget(widget, 1)
+        return panel
+
+    def capture(self):
+        if self._selecting or self._ocr.isRunning():
+            return
+        self._selecting = True
+        self._was_visible = self.isVisible()
+        self.hide()
+        # Allow the compositor to remove MathClip from the frozen desktop.
+        QTimer.singleShot(180, self._open_capture)
+
+    def _open_capture(self):
+        try:
+            self._selector.open()
+        except Exception as error:
+            self._selector.cancel()
+            self._selecting = False
+            self._failed(f"Screen capture failed. {error}")
+
+    def _capture_cancelled(self):
+        self._selecting = False
+        if self._was_visible:
+            self.open_review()
+        self._status.setText("Capture cancelled.")
+
+    def _start_ocr(self, image):
+        self._selecting = False
+        self._original.set_image(image)
+        self._raw = ""
+        self._editor.clear()
+        self._status.setText("Reading the capture locally…")
+        self.open_review()
+        self._ocr.image = image
+        self._ocr.start()
+        self._sync_controls()
+
+    def _recognized(self, latex):
+        self._raw = latex
+        self._editor.setPlainText(latex)
+        self._editor.setFocus()
+        self._status.setText("Review the transcription, then copy the LaTeX.")
+
+    def _failed(self, message):
+        self._status.setText(message)
+        self.open_review()
+
+    def _sync_controls(self):
+        busy = self._ocr.isRunning()
+        self._capture.setEnabled(not busy)
+        self._editor.setReadOnly(busy)
+        self._reset.setEnabled(not busy and bool(self._raw))
+        self._copy.setEnabled(not busy and bool(self._editor.toPlainText().strip()))
+
+    def _edit_changed(self):
+        self._preview.show_formula("")
+        self._preview_timer.start()
+        self._sync_controls()
+
+    def _update_preview(self):
+        self._preview.show_formula(self._editor.toPlainText().strip())
+
+    def _copy_latex(self):
+        latex = self._editor.toPlainText().strip()
+        if not latex or self._ocr.isRunning():
+            return
+        clipboard = self._app.clipboard()
+        clipboard.setText(latex)
+        if clipboard.text() == latex:
+            self._status.setText("LaTeX copied.")
+        else:
+            self._status.setText("Windows could not write to the clipboard. Try again.")
+
+    def _tray_activated(self, reason):
+        if reason == QSystemTrayIcon.ActivationReason.DoubleClick:
+            self.open_review()
+
+    def open_review(self):
+        if not self._selecting:
+            self.showNormal()
+            self.raise_()
+            self.activateWindow()
+
+    def exit_app(self):
+        if self._ocr.isRunning():
+            self.open_review()
+            self._status.setText("Wait for the current OCR operation before exiting.")
+            return
+        self._app.quit()
+
+    def closeEvent(self, event):
+        if self._tray.isVisible():
+            event.ignore()
+            self.hide()
+        else:
+            super().closeEvent(event)
+
+
+def main():
+    enable_per_monitor_dpi()
+    app = QApplication(sys.argv)
+    app.setApplicationName("MathClip")
+    app.setQuitOnLastWindowClosed(False)
+    window = ReviewWindow(app)
+    hotkey = CaptureHotkey(window.capture)
+    app.installNativeEventFilter(hotkey)
+    modifiers = 0x0001 | 0x0002 | 0x4000  # Alt, Control, and no auto-repeat.
+    handle = wintypes.HWND(int(window.winId()))
+    registered = _USER32.RegisterHotKey(handle, _HOTKEY, modifiers, ord("M"))
+    if not registered:
+        window.statusBar().showMessage(
+            "Ctrl+Alt+M is unavailable. Use Capture area or the tray menu."
+        )
+    window.open_review()
+    try:
+        return app.exec()
+    finally:
+        if registered:
+            _USER32.UnregisterHotKey(handle, _HOTKEY)
+        app.removeNativeEventFilter(hotkey)
