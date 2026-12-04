@@ -10,6 +10,11 @@ formula. Recognition and preview run locally.
 
 ![MathClip showing the original capture, rendered preview, LaTeX editor, and copy buttons](docs/mathclip-review.png)
 
+![MathClip reviewing a handwritten integral, with the original capture, rendered preview, and editable LaTeX](docs/mathclip-handwritten-review.png)
+
+**Handwritten example.** The OCR reads the lower limit `-\infty` as `-x`.
+Compare the preview with the original and fix the LaTeX before copying.
+
 ## English
 
 ### Get started
