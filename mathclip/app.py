@@ -102,6 +102,8 @@ class ReviewWindow(QMainWindow):
         self._selecting = False
         self._was_visible = False
         self._raw = ""
+        self._preview_available = False
+        self._copying_preview = False
         self._clipboard_request = 0
         self.setWindowTitle("MathClip")
         self.resize(900, 620)
@@ -134,6 +136,10 @@ class ReviewWindow(QMainWindow):
             self._copy_inline,
             self._copy_block,
         )
+        self._copy_image = QPushButton("Copy image")
+        self._copy_image.setAccessibleName("Copy rendered image")
+        self._copy_image.setEnabled(False)
+        self._copy_image.clicked.connect(self._copy_rendered_image)
         self._editor = QPlainTextEdit()
         self._editor.setAccessibleName("LaTeX source")
         self._editor.setPlaceholderText(
@@ -147,6 +153,8 @@ class ReviewWindow(QMainWindow):
         self._preview_note = QLabel()
         self._preview_note.setWordWrap(True)
         self._preview.error_changed.connect(self._preview_note.setText)
+        self._preview.image_available.connect(self._image_available_changed)
+        self._preview.image_ready.connect(self._receive_rendered_image)
         self._status = QLabel("Choose Capture area to select a formula.")
         self._status.setAccessibleName("MathClip status")
         self._status.setWordWrap(True)
@@ -165,7 +173,9 @@ class ReviewWindow(QMainWindow):
             actions.addWidget(button)
         previews = QSplitter()
         previews.addWidget(self._panel("Original capture", self._original))
-        previews.addWidget(self._panel("Rendered preview", self._preview))
+        previews.addWidget(
+            self._panel("Rendered preview", self._preview, self._copy_image)
+        )
         previews.setSizes([450, 450])
 
         body = QWidget()
@@ -196,16 +206,21 @@ class ReviewWindow(QMainWindow):
         self._sync_controls()
 
     @staticmethod
-    def _panel(title, widget):
+    def _panel(title, widget, action=None):
         panel = QWidget()
         layout = QVBoxLayout(panel)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(QLabel(title))
+        header = QHBoxLayout()
+        header.addWidget(QLabel(title))
+        header.addStretch()
+        if action is not None:
+            header.addWidget(action)
+        layout.addLayout(header)
         layout.addWidget(widget, 1)
         return panel
 
     def capture(self):
-        if self._selecting or self._ocr.isRunning():
+        if self._selecting or self._ocr.isRunning() or self._copying_preview:
             return
         self._selecting = True
         self._was_visible = self.isVisible()
@@ -250,13 +265,18 @@ class ReviewWindow(QMainWindow):
 
     def _sync_controls(self):
         busy = self._ocr.isRunning()
-        available = not busy
+        available = not busy and not self._copying_preview
         self._capture.setEnabled(available)
         self._editor.setReadOnly(busy)
         self._reset.setEnabled(not busy and bool(self._raw))
         has_source = bool(self._editor.toPlainText().strip())
         for button in self._text_copy_buttons:
             button.setEnabled(available and has_source)
+        self._copy_image.setEnabled(available and self._preview_available)
+
+    def _image_available_changed(self, available):
+        self._preview_available = available
+        self._sync_controls()
 
     def _edit_changed(self):
         self._preview.show_formula("")
@@ -277,7 +297,7 @@ class ReviewWindow(QMainWindow):
 
     def _copy_unicode(self):
         latex = self._editor.toPlainText().strip()
-        if not latex or self._ocr.isRunning():
+        if not latex or self._ocr.isRunning() or self._copying_preview:
             return
         output = to_unicode(latex)
         warning = "\n".join(output.warnings)
@@ -306,7 +326,7 @@ class ReviewWindow(QMainWindow):
         self._copy_text(output.text, "Unicode")
 
     def _copy_text(self, text, label):
-        if not text or self._ocr.isRunning():
+        if not text or self._ocr.isRunning() or self._copying_preview:
             return
         clipboard = self._app.clipboard()
         self._write_clipboard(
@@ -346,6 +366,27 @@ class ReviewWindow(QMainWindow):
             QTimer.singleShot(65, self, retry)
 
         attempt(3)
+
+    def _copy_rendered_image(self):
+        if not self._preview_available or self._copying_preview:
+            return
+        self._copying_preview = True
+        self._status.setText("Preparing the formula image…")
+        self._sync_controls()
+        self._preview.export_image()
+
+    def _receive_rendered_image(self, image, error):
+        self._copying_preview = False
+        self._sync_controls()
+        if error:
+            self._status.setText(error)
+            return
+        clipboard = self._app.clipboard()
+        self._write_clipboard(
+            lambda: clipboard.setImage(image),
+            lambda: clipboard.image().size() == image.size(),
+            "Rendered image copied.",
+        )
 
     def _tray_activated(self, reason):
         if reason == QSystemTrayIcon.ActivationReason.DoubleClick:

@@ -1,8 +1,20 @@
 """Local KaTeX preview with an off-the-record browser profile."""
 
 import json
+from math import ceil
 
-from PySide6.QtCore import Qt, QUrl, Signal
+from PySide6.QtCore import (
+    QBuffer,
+    QIODevice,
+    QMarginsF,
+    QSize,
+    QSizeF,
+    Qt,
+    QUrl,
+    Signal,
+)
+from PySide6.QtGui import QImage, QPageLayout, QPageSize, QPainter
+from PySide6.QtPdf import QPdfDocument
 from PySide6.QtWebEngineCore import (
     QWebEnginePage,
     QWebEngineProfile,
@@ -12,6 +24,10 @@ from PySide6.QtWebEngineWidgets import QWebEngineView
 
 from .ocr import vendor_path
 
+_PAPER_MARGIN = 16
+_IMAGE_SCALE = 2
+_MAX_IMAGE_PIXELS = 16_000_000
+
 _HTML = """<!doctype html>
 <meta charset="utf-8">
 <link rel="stylesheet" href="katex.min.css">
@@ -19,6 +35,19 @@ _HTML = """<!doctype html>
 <style>
   body { margin: 0; padding: 20px; background: #fff; color: #152033; }
   main { min-height: 80px; font-size: 21px; overflow: auto; }
+  .image-measure {
+    position: absolute; visibility: hidden; top: 0; left: 0;
+    width: max-content; min-height: 0; overflow: visible;
+  }
+  .image-measure .katex-display { margin: 0; }
+  .image-measure .katex-html > .tag { position: static; margin-left: 1em; }
+  @media print {
+    body { padding: PRINT_MARGINpx; print-color-adjust: exact; }
+    main { min-height: 0; width: max-content; overflow: visible; }
+    .katex-display { margin: 0; }
+    .katex-display > .katex { text-align: left; }
+    .katex-html > .tag { position: static; margin-left: 1em; }
+  }
 </style>
 <main id="formula"></main>
 <script>
@@ -37,8 +66,19 @@ window.renderFormula = (latex) => {
     return String(error.message);
   }
 };
+window.formulaSize = () => {
+  const source = document.getElementById("formula");
+  if (!source.firstElementChild) return null;
+  const clone = source.cloneNode(true);
+  clone.removeAttribute("id");
+  clone.classList.add("image-measure");
+  document.body.appendChild(clone);
+  const bounds = clone.getBoundingClientRect();
+  clone.remove();
+  return [bounds.width, bounds.height];
+};
 </script>
-"""
+""".replace("PRINT_MARGIN", str(_PAPER_MARGIN))
 
 
 class _LocalRequests(QWebEngineUrlRequestInterceptor):
@@ -49,6 +89,8 @@ class _LocalRequests(QWebEngineUrlRequestInterceptor):
 
 class FormulaPreview(QWebEngineView):
     error_changed = Signal(str)
+    image_available = Signal(bool)
+    image_ready = Signal(QImage, str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -61,6 +103,7 @@ class FormulaPreview(QWebEngineView):
         self._latex = ""
         self._ready = False
         self._revision = 0
+        self._image_revision = None
         self.loadFinished.connect(self._loaded)
         base = QUrl.fromLocalFile(str(vendor_path("katex", "index.html")))
         self.setHtml(_HTML, base)
@@ -68,6 +111,8 @@ class FormulaPreview(QWebEngineView):
     def show_formula(self, latex):
         self._revision += 1
         self._latex = latex
+        self._image_revision = None
+        self.image_available.emit(False)
         if self._ready:
             self._render()
 
@@ -82,12 +127,72 @@ class FormulaPreview(QWebEngineView):
         revision = self._revision
 
         def report(result):
-            if revision == self._revision:
-                self.error_changed.emit(
-                    result
-                    if isinstance(result, str)
-                    else "The local preview is unavailable."
-                )
+            if revision != self._revision:
+                return
+            error = result if isinstance(result, str) else "The preview is unavailable."
+            self.error_changed.emit(error)
+            if not error and self._latex:
+                self._image_revision = revision
+                self.image_available.emit(True)
 
         source = f"window.renderFormula({json.dumps(self._latex)})"
         self.page().runJavaScript(source, report)
+
+    def export_image(self):
+        revision = self._revision
+        if self._image_revision != revision:
+            self.image_ready.emit(QImage(), "Wait for a valid rendered formula.")
+            return
+        self.page().runJavaScript(
+            "JSON.stringify(window.formulaSize())",
+            lambda size: self._export_pdf(size, revision),
+        )
+
+    def _export_pdf(self, size_json, revision):
+        if self._revision != revision:
+            self.image_ready.emit(QImage(), "The formula changed before copying.")
+            return
+        size = json.loads(size_json) if size_json else None
+        if not size or not all(dimension > 0 for dimension in size):
+            self.image_ready.emit(QImage(), "No visible formula to copy.")
+            return
+        # CSS pixels are 96 per inch; PDF points are 72 per inch.
+        width, height = (ceil(dimension) + 2 * _PAPER_MARGIN + 2 for dimension in size)
+        if width * height * _IMAGE_SCALE**2 > _MAX_IMAGE_PIXELS:
+            self.image_ready.emit(
+                QImage(), "The formula is too large to copy as an image."
+            )
+            return
+        page = QPageSize(
+            QSizeF(width * 0.75, height * 0.75),
+            QPageSize.Unit.Point,
+            "",
+            QPageSize.SizeMatchPolicy.ExactMatch,
+        )
+        layout = QPageLayout(page, QPageLayout.Orientation.Portrait, QMarginsF())
+        pixels = QSize(width * _IMAGE_SCALE, height * _IMAGE_SCALE)
+        self.page().printToPdf(
+            lambda data: self._receive_pdf(data, pixels, revision), layout
+        )
+
+    def _receive_pdf(self, data, size, revision):
+        if revision != self._revision:
+            self.image_ready.emit(QImage(), "The formula changed before copying.")
+            return
+        # Print the whole formula, including parts outside the visible viewport.
+        buffer = QBuffer()
+        buffer.setData(data)
+        buffer.open(QIODevice.OpenModeFlag.ReadOnly)
+        pdf = QPdfDocument()
+        pdf.load(buffer)
+        rendered = pdf.render(0, size) if pdf.pageCount() == 1 else QImage()
+        pdf.close()
+        if rendered.isNull():
+            self.image_ready.emit(QImage(), "The formula image could not be rendered.")
+            return
+        image = QImage(rendered.size(), QImage.Format.Format_RGB32)
+        image.fill(Qt.GlobalColor.white)
+        painter = QPainter(image)
+        painter.drawImage(0, 0, rendered)
+        painter.end()
+        self.image_ready.emit(image, "")
