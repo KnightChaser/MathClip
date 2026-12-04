@@ -70,7 +70,6 @@ def main():
     archive = VENDOR / "downloads" / f"katex-{katex['version']}.tgz"
     if not args.verify_only:
         fetch(katex["url"], archive, katex["sha256"])
-        unpack_katex(archive)
     if not archive.is_file() or sha256(archive) != katex["sha256"]:
         raise SystemExit("Missing or invalid KaTeX archive.")
     # Reproduce extracted runtime assets from the verified archive before building.
