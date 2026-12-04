@@ -2,6 +2,7 @@ from pathlib import Path
 
 root = Path(SPECPATH).resolve().parent
 vendor = root / "vendor"
+icon = root / "mathclip" / "assets" / "mathclip.ico"
 model_files = (
     "encoder_model.onnx",
     "decoder_model.onnx",
@@ -10,6 +11,7 @@ model_files = (
 )
 files = [(str(vendor / "pix" / name), "vendor/pix") for name in model_files]
 files += [
+    (str(icon), "mathclip/assets"),
     (str(vendor / "katex"), "vendor/katex"),
     (str(root / "THIRD_PARTY.md"), "vendor"),
 ]
@@ -28,5 +30,6 @@ exe = EXE(
     name="MathClip",
     console=False,
     upx=False,
+    icon=str(icon),
     manifest=str(root / "packaging" / "MathClip.manifest"),
 )

@@ -3,10 +3,11 @@
 import ctypes
 import sys
 from ctypes import wintypes
+from pathlib import Path
 
 from PIL.ImageQt import ImageQt
 from PySide6.QtCore import QAbstractNativeEventFilter, Qt, QThread, QTimer, Signal
-from PySide6.QtGui import QFontDatabase, QFontInfo, QPixmap
+from PySide6.QtGui import QFontDatabase, QFontInfo, QIcon, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QHBoxLayout,
@@ -17,7 +18,6 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QPushButton,
     QSplitter,
-    QStyle,
     QSystemTrayIcon,
     QVBoxLayout,
     QWidget,
@@ -116,7 +116,8 @@ class ReviewWindow(QMainWindow):
         self._ocr.failed.connect(self._failed)
         self._ocr.finished.connect(self._sync_controls)
 
-        icon = self.style().standardIcon(QStyle.StandardPixmap.SP_DesktopIcon)
+        icon = QIcon(str(Path(__file__).with_name("assets") / "mathclip.ico"))
+        app.setWindowIcon(icon)
         self.setWindowIcon(icon)
         self._capture = QPushButton("Capture area")
         self._capture.clicked.connect(self.capture)
@@ -416,6 +417,10 @@ class ReviewWindow(QMainWindow):
 
 
 def main():
+    # Identify MathClip to the Windows shell before creating a window.
+    ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(
+        wintypes.LPCWSTR("KnightChaser.MathClip")
+    )
     enable_per_monitor_dpi()
     app = QApplication(sys.argv)
     app.setApplicationName("MathClip")
