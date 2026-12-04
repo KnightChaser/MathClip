@@ -14,7 +14,7 @@ formula. Recognition and preview run locally.
 
 ### Get started
 
-Download `MathClip.exe` from [Releases](https://github.com/KnightChaser/MathClip/releases/tag/v0.1.1)
+Download `MathClip.exe` from [Releases](https://github.com/KnightChaser/MathClip/releases/tag/v0.1.2)
 and run it on Windows x64. MathClip was tested on Windows 11. The executable
 includes its runtime and model, so running it requires no network connection
 or separate Python, Node.js, or TeX installation.
@@ -101,7 +101,7 @@ MathClip은 화면에 표시된 수식을 캡처해 편집 가능한 LaTeX로 �
 
 ### 사용법
 
-[릴리스](https://github.com/KnightChaser/MathClip/releases/tag/v0.1.1)에서
+[릴리스](https://github.com/KnightChaser/MathClip/releases/tag/v0.1.2)에서
 `MathClip.exe`를 내려받아 Windows x64에서 실행하세요. Windows 11에서
 동작을 확인했습니다. 실행 파일에 런타임과 모델이 포함되어 있어 인터넷
 연결이나 별도의 Python, Node.js, TeX 설치 없이 사용할 수 있습니다.
