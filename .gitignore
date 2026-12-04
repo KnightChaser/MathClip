@@ -221,3 +221,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# MathClip runtime assets fetched from vendor-lock.json
+/vendor/
+!/packaging/MathClip.spec
