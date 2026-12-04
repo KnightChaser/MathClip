@@ -6,7 +6,7 @@ from ctypes import wintypes
 
 from PIL.ImageQt import ImageQt
 from PySide6.QtCore import QAbstractNativeEventFilter, Qt, QThread, QTimer, Signal
-from PySide6.QtGui import QFontDatabase, QPixmap
+from PySide6.QtGui import QFontDatabase, QFontInfo, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QHBoxLayout,
@@ -145,9 +145,11 @@ class ReviewWindow(QMainWindow):
         self._editor.setPlaceholderText(
             "Capture a formula to transcribe it, or type LaTeX."
         )
-        self._editor.setFont(
-            QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)
-        )
+        font = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)
+        size = QFontInfo(font).pixelSize()
+        font.setFamily("Consolas")
+        font.setPixelSize(size + 2)
+        self._editor.setFont(font)
         self._original = _OriginalView()
         self._preview = FormulaPreview()
         self._preview_note = QLabel()
