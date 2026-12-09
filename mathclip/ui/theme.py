@@ -9,6 +9,9 @@ QMainWindow, QDialog, QWidget {
     background-color: #f8fafc;
     color: #0f172a;
 }
+QLabel {
+    background-color: transparent;
+}
 QLabel#sectionHeading {
     font-size: 11pt;
     font-weight: 600;
@@ -84,10 +87,18 @@ QFrame#sectionSeparator {
     background-color: #cbd5e1;
     max-height: 1px;
 }
-QFrame[frameShape="6"] {
-    border: 1px solid #e2e8f0;
+QFrame#modelCard {
+    border: 1px solid #cbd5e1;
     border-radius: 6px;
     background-color: #ffffff;
+}
+QLabel#statusBadge {
+    background-color: #e2e8f0;
+    color: #334155;
+    border-radius: 9px;
+    padding: 2px 8px;
+    font-size: 9pt;
+    font-weight: 600;
 }
 QSplitter::handle {
     background-color: #e2e8f0;
@@ -100,6 +111,9 @@ _DARK_QSS = """
 QMainWindow, QDialog, QWidget {
     background-color: #111827;
     color: #e5e7eb;
+}
+QLabel {
+    background-color: transparent;
 }
 QLabel#sectionHeading {
     font-size: 11pt;
@@ -182,10 +196,18 @@ QFrame#sectionSeparator {
     background-color: #374151;
     max-height: 1px;
 }
-QFrame[frameShape="6"] {
+QFrame#modelCard {
     border: 1px solid #374151;
     border-radius: 6px;
     background-color: #1f2937;
+}
+QLabel#statusBadge {
+    background-color: #334155;
+    color: #e2e8f0;
+    border-radius: 9px;
+    padding: 2px 8px;
+    font-size: 9pt;
+    font-weight: 600;
 }
 QSplitter::handle {
     background-color: #374151;

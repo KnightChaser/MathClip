@@ -52,6 +52,7 @@ class ModelManagerDialog(QDialog):
         self._rows: dict[str, dict[str, QWidget]] = {}
 
         scroll = QScrollArea(self)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
         scroll.setWidgetResizable(True)
         container = QWidget()
         self._cards_layout = QVBoxLayout(container)
@@ -83,13 +84,17 @@ class ModelManagerDialog(QDialog):
 
     def _build_row(self, entry: ModelEntry) -> QFrame:
         card = QFrame(self)
+        card.setObjectName("modelCard")
         card.setFrameShape(QFrame.Shape.StyledPanel)
         layout = QVBoxLayout(card)
+        layout.setContentsMargins(12, 10, 12, 10)
+        layout.setSpacing(6)
 
         header = QHBoxLayout()
         title = QLabel(entry.display_name, card)
         title.setObjectName("sectionHeading")
         status_label = QLabel(card)
+        status_label.setObjectName("statusBadge")
         header.addWidget(title)
         header.addStretch()
         header.addWidget(status_label)
@@ -108,6 +113,7 @@ class ModelManagerDialog(QDialog):
         actions = QHBoxLayout()
         actions.addStretch()
         install_btn = QPushButton("Install", card)
+        install_btn.setObjectName("primaryButton")
         install_btn.clicked.connect(lambda: self._start_download(entry))
         cancel_btn = QPushButton("Cancel", card)
         cancel_btn.clicked.connect(self._cancel_download)
