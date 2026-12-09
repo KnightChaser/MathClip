@@ -80,18 +80,44 @@ def load_pp_formulanet_vocab(config_path: Path) -> dict[int, str]:
     return id_to_token
 
 
-def preprocess_pp_formulanet(image: Image.Image) -> np.ndarray:
-    """Resize/pad to 384x384 grayscale and normalize to NCHW float32."""
-    gray = ImageOps.grayscale(image)
-    contained = ImageOps.contain(
-        gray, (_INPUT_SIZE, _INPUT_SIZE), Image.Resampling.BICUBIC
+def _crop_margins(gray: Image.Image) -> Image.Image:
+    """Crop uniform outer margins without clipping low-contrast math."""
+    arr = np.asarray(gray, dtype=np.uint8)
+    if arr.size == 0:
+        return gray
+    border = np.concatenate(
+        (arr[0, :], arr[-1, :], arr[1:-1, 0], arr[1:-1, -1]), axis=0
     )
-    canvas = Image.new("L", (_INPUT_SIZE, _INPUT_SIZE), 255)
-    offset_x = (_INPUT_SIZE - contained.width) // 2
+    bg = int(np.median(border))
+    diff = np.abs(arr.astype(np.int16) - bg)
+    ys, xs = np.nonzero(diff >= 12)
+    if ys.size == 0 or xs.size == 0:
+        return gray
+    left = max(0, int(xs.min()) - 2)
+    top = max(0, int(ys.min()) - 2)
+    right = min(gray.width - 1, int(xs.max()) + 2)
+    bottom = min(gray.height - 1, int(ys.max()) + 2)
+    return gray.crop((left, top, right + 1, bottom + 1))
+
+
+def preprocess_pp_formulanet(image: Image.Image) -> np.ndarray:
+    """Crop margins, resize to 384x384, normalize, and zero-pad to NCHW float32."""
+    gray = ImageOps.grayscale(image)
+    cropped = _crop_margins(gray)
+    contained = ImageOps.contain(
+        cropped, (_INPUT_SIZE, _INPUT_SIZE), Image.Resampling.BICUBIC
+    )
+    norm = (np.asarray(contained, dtype=np.float32) / 255.0 - _MEAN) / _STD
+    canvas = np.zeros((1, 1, _INPUT_SIZE, _INPUT_SIZE), dtype=np.float32)
     offset_y = (_INPUT_SIZE - contained.height) // 2
-    canvas.paste(contained, (offset_x, offset_y))
-    pixels = (np.asarray(canvas, dtype=np.float32) / 255.0 - _MEAN) / _STD
-    return pixels[None, None, :, :]
+    offset_x = (_INPUT_SIZE - contained.width) // 2
+    canvas[
+        0,
+        0,
+        offset_y : offset_y + contained.height,
+        offset_x : offset_x + contained.width,
+    ] = norm
+    return canvas
 
 
 def decode_pp_formulanet_tokens(

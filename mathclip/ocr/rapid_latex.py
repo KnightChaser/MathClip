@@ -18,6 +18,23 @@ _EOS_TOKEN = 2
 _MAX_SEQ_LEN = 512
 
 
+def _crop_margins(gray: Image.Image) -> Image.Image:
+    arr = np.asarray(gray, dtype=np.uint8)
+    if arr.size == 0:
+        return gray
+    border = np.concatenate(
+        (arr[0, :], arr[-1, :], arr[1:-1, 0], arr[1:-1, -1]), axis=0
+    )
+    bg = int(np.median(border))
+    diff = np.abs(arr.astype(np.int16) - bg)
+    ys, xs = np.nonzero(diff >= 12)
+    if ys.size == 0 or xs.size == 0:
+        return gray
+    return gray.crop(
+        (int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1)
+    )
+
+
 def _pad_to_multiple(image: Image.Image, multiple: int = 32) -> Image.Image:
     width = max(
         _MIN_DIMENSIONS[0], ((image.width + multiple - 1) // multiple) * multiple
@@ -34,16 +51,25 @@ def _pad_to_multiple(image: Image.Image, multiple: int = 32) -> Image.Image:
     return canvas
 
 
-def preprocess_rapid_latex(image: Image.Image) -> np.ndarray:
-    """Convert to grayscale, pad/resize to multiples of 32, and normalize."""
-    gray = ImageOps.grayscale(image)
+def _to_tensor(gray: Image.Image) -> np.ndarray:
     padded = _pad_to_multiple(gray, 32)
     pixels = (np.asarray(padded, dtype=np.float32) / 255.0 - _MEAN) / _STD
     return pixels[None, None, :, :]
 
 
+def preprocess_rapid_latex(image: Image.Image) -> np.ndarray:
+    """Convert to grayscale, crop, pad/resize to multiples of 32, and normalize."""
+    gray = _crop_margins(ImageOps.grayscale(image))
+    return _to_tensor(gray)
+
+
 def _post_process_latex(text: str) -> str:
     text = text.replace("Ġ", " ").strip()
+    text = re.sub(r"\\\s+([A-Za-z]+)", r"\\\1", text)
+    text = re.sub(r"\\\s+([^A-Za-z\s])", r"\\\1", text)
+    text = re.sub(r"\s*([_^])\s*", r"\1", text)
+    text = re.sub(r"\{\s+", "{", text)
+    text = re.sub(r"\s+\}", "}", text)
     text = re.sub(r"\s+", " ", text)
     return text.strip()
 
@@ -76,11 +102,31 @@ class RapidLaTeXOCREngine:
         )
         self._tokenizer = Tokenizer.from_file(str(root / "tokenizer.json"))
 
+    def _prepare_tensor(self, image: Image.Image) -> np.ndarray:
+        gray = _crop_margins(ImageOps.grayscale(image))
+        if self._resizer is None:
+            return _to_tensor(gray)
+
+        current = _pad_to_multiple(gray, 32)
+        for _ in range(5):
+            tensor = _to_tensor(current)
+            logits = self._resizer.run(None, {"input": tensor})[0]
+            pred_w = max(
+                _MIN_DIMENSIONS[0],
+                min(_MAX_DIMENSIONS[0], (int(logits[0].argmax()) + 1) * 32),
+            )
+            if pred_w == current.width:
+                break
+            ratio = pred_w / max(1, gray.width)
+            new_h = max(1, min(_MAX_DIMENSIONS[1], round(gray.height * ratio)))
+            current = gray.resize((pred_w, new_h), Image.Resampling.BILINEAR)
+        return _to_tensor(current)
+
     def recognize(self, image: Image.Image) -> str:
         if self._encoder is None or self._decoder is None or self._tokenizer is None:
             raise RuntimeError("RapidLaTeXOCREngine has been closed.")
 
-        tensor = preprocess_rapid_latex(image)
+        tensor = self._prepare_tensor(image)
         context = self._encoder.run(None, {"input": tensor})[0]
         tokens = [_BOS_TOKEN]
 
