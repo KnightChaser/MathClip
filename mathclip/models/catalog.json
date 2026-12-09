@@ -64,44 +64,5 @@
         "sha256": "87b5f3d7f2b2fe553627d77b37f496608ca150ebd0ef62d362591edca47b5538"
       }
     ]
-  },
-  {
-    "model_id": "rapid-latex-ocr",
-    "display_name": "RapidLaTeXOCR",
-    "description": "Optional downloadable lightweight ONNX mathematical formula recognition model.",
-    "engine": "rapid-latex",
-    "bundled": false,
-    "repository": "https://github.com/RapidAI/RapidLaTeXOCR",
-    "revision": "v0.0.0",
-    "license": "MIT",
-    "runtime": "onnxruntime",
-    "device": "cpu",
-    "total_size": 178952787,
-    "files": [
-      {
-        "filename": "encoder.onnx",
-        "url": "https://github.com/RapidAI/RapidLaTeXOCR/releases/download/v0.0.0/encoder.onnx",
-        "size": 89008136,
-        "sha256": "01bf5dc25539ca0cd5b1bd29296ea495977a6ba5f629dc4178277809d26e5e7d"
-      },
-      {
-        "filename": "decoder.onnx",
-        "url": "https://github.com/RapidAI/RapidLaTeXOCR/releases/download/v0.0.0/decoder.onnx",
-        "size": 50952726,
-        "sha256": "bd695497bf1b22279b7626f5916c79226e1e244c84355f8da7edfd2d921d0072"
-      },
-      {
-        "filename": "image_resizer.onnx",
-        "url": "https://github.com/RapidAI/RapidLaTeXOCR/releases/download/v0.0.0/image_resizer.onnx",
-        "size": 38967751,
-        "sha256": "e0b075c39700f64d50400f39c8fc186bbb3b5d84d31864008313f376603aca9d"
-      },
-      {
-        "filename": "tokenizer.json",
-        "url": "https://github.com/RapidAI/RapidLaTeXOCR/releases/download/v0.0.0/tokenizer.json",
-        "size": 24174,
-        "sha256": "1dc27b18d6a518d0d5ff3f4bb7bd98521fe80ad39e5b2a246d4109f1bb9d5019"
-      }
-    ]
   }
 ]

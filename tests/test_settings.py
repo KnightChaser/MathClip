@@ -17,9 +17,11 @@ class SettingsAndCatalogRegistryTests(unittest.TestCase):
             self.assertEqual(defaults.selected_model_id, DEFAULT_MODEL_ID)
             self.assertEqual(defaults.theme, "system")
 
-            store.save(AppSettings(selected_model_id="rapid-latex-ocr", theme="dark"))
+            store.save(
+                AppSettings(selected_model_id="pp-formulanet-plus-m", theme="dark")
+            )
             loaded = store.load()
-            self.assertEqual(loaded.selected_model_id, "rapid-latex-ocr")
+            self.assertEqual(loaded.selected_model_id, "pp-formulanet-plus-m")
             self.assertEqual(loaded.theme, "dark")
 
             path.write_text("{not-valid-json", "utf-8")
@@ -34,7 +36,6 @@ class SettingsAndCatalogRegistryTests(unittest.TestCase):
             registry = create_catalog_registry(catalog, store)
             self.assertTrue(registry.has(DEFAULT_MODEL_ID))
             self.assertTrue(registry.has("pp-formulanet-plus-m"))
-            self.assertTrue(registry.has("rapid-latex-ocr"))
 
             with self.assertRaises(RuntimeError):
-                registry.create("rapid-latex-ocr")
+                registry.create("pp-formulanet-plus-m")

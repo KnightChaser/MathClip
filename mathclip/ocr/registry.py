@@ -7,7 +7,6 @@ from .base import OCREngine
 from .pix2text import DEFAULT_MODEL_ID
 from .pix2text_cached import Pix2TextCachedEngine
 from .pp_formulanet import PPFormulaNetEngine
-from .rapid_latex import RapidLaTeXOCREngine
 
 if TYPE_CHECKING:
     from ..models.catalog import ModelEntry
@@ -51,7 +50,6 @@ def create_default_registry() -> EngineRegistry:
 _ENGINE_CLASSES = {
     "pix2text-cached": Pix2TextCachedEngine,
     "pp-formulanet": PPFormulaNetEngine,
-    "rapid-latex": RapidLaTeXOCREngine,
 }
 
 
