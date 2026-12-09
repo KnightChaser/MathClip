@@ -57,7 +57,7 @@
   </tr>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/mathclip-handwritten-review.png" alt="Handwritten formula capture" width="440" /><br />
+      <img src="docs/mathclip-handwritten-review.jpg" alt="Handwritten formula capture" width="440" /><br />
       <sub><b>Handwritten input</b> — Capture &amp; edit handwritten equations</sub>
     </td>
     <td align="center" width="50%">
