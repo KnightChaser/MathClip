@@ -41,12 +41,13 @@ _HTML = """<!doctype html>
     display: flex; align-items: center; justify-content: center; overflow: hidden;
   }
   #formula {
-    font-size: 21px; transform-origin: center center; display: inline-block;
+    font-size: 21px; transform-origin: center center;
+    display: inline-block; flex-shrink: 0;
   }
   #formula .katex-display { margin: 0; }
   .image-measure {
     position: absolute; visibility: hidden; top: 0; left: 0;
-    width: max-content; min-height: 0; overflow: visible;
+    font-size: 21px; width: max-content; min-height: 0; overflow: visible;
   }
   .image-measure .katex-display { margin: 0; }
   .image-measure .katex-html > .tag { position: static; margin-left: 1em; }

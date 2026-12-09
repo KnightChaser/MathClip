@@ -93,6 +93,10 @@ QPushButton#primaryButton:disabled {
     color: #64748b;
     border-color: #cbd5e1;
 }
+QPushButton#iconButton {
+    padding: 2px 0px;
+    font-weight: 600;
+}
 QFrame#toolbarSeparator {
     background-color: #cbd5e1;
     max-width: 1px;
@@ -299,6 +303,10 @@ QPushButton#primaryButton:disabled {
     background-color: #1e293b;
     color: #64748b;
     border-color: #1e293b;
+}
+QPushButton#iconButton {
+    padding: 2px 0px;
+    font-weight: 600;
 }
 QFrame#toolbarSeparator {
     background-color: #374151;

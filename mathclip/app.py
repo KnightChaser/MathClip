@@ -44,6 +44,7 @@ from PySide6.QtWidgets import (
 )
 
 from .capture import DesktopSelection, enable_per_monitor_dpi
+from .latex import format_latex_multiline
 from .models import ModelState, ModelStore, load_catalog
 from .ocr import (
     DEFAULT_MODEL_ID,
@@ -241,12 +242,18 @@ class _AdjustmentsDialog(QDialog):
         previews.setHandleWidth(8)
         previews.addWidget(
             ReviewWindow._panel(
-                "Original", self._original_view, zoom_target=self._original_view
+                "Original",
+                self._original_view,
+                zoom_target=self._original_view,
+                side="left",
             )
         )
         previews.addWidget(
             ReviewWindow._panel(
-                "Processed", self._processed_view, zoom_target=self._processed_view
+                "Processed",
+                self._processed_view,
+                zoom_target=self._processed_view,
+                side="right",
             )
         )
         previews.setStretchFactor(0, 1)
@@ -521,7 +528,12 @@ class ReviewWindow(QMainWindow):
         previews.setChildrenCollapsible(False)
         previews.setHandleWidth(8)
         previews.addWidget(
-            self._panel("Original capture", self._original, zoom_target=self._original)
+            self._panel(
+                "Original capture",
+                self._original,
+                zoom_target=self._original,
+                side="left",
+            )
         )
         previews.addWidget(
             self._panel(
@@ -529,6 +541,7 @@ class ReviewWindow(QMainWindow):
                 self._preview,
                 self._copy_image,
                 zoom_target=self._preview,
+                side="right",
             )
         )
         previews.setStretchFactor(0, 1)
@@ -597,10 +610,14 @@ class ReviewWindow(QMainWindow):
         return sep
 
     @staticmethod
-    def _panel(title, widget, action=None, *, header_height=32, zoom_target=None):
+    def _panel(
+        title, widget, action=None, *, header_height=32, zoom_target=None, side=""
+    ):
         panel = QWidget()
         layout = QVBoxLayout(panel)
-        layout.setContentsMargins(0, 0, 0, 0)
+        left_margin = 6 if side == "right" else 0
+        right_margin = 6 if side == "left" else 0
+        layout.setContentsMargins(left_margin, 0, right_margin, 0)
         layout.setSpacing(6)
 
         header_box = QWidget(panel)
@@ -616,8 +633,9 @@ class ReviewWindow(QMainWindow):
         header.addWidget(title_label)
         header.addStretch()
         if zoom_target is not None:
-            zoom_out = QPushButton("-", header_box)
-            zoom_out.setFixedWidth(26)
+            zoom_out = QPushButton("−", header_box)
+            zoom_out.setObjectName("iconButton")
+            zoom_out.setFixedWidth(28)
             zoom_out.setToolTip("Zoom out")
             zoom_out.clicked.connect(zoom_target.zoom_out)
             zoom_label = QLabel("100%", header_box)
@@ -625,7 +643,8 @@ class ReviewWindow(QMainWindow):
             zoom_label.setMinimumWidth(38)
             zoom_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
             zoom_in = QPushButton("+", header_box)
-            zoom_in.setFixedWidth(26)
+            zoom_in.setObjectName("iconButton")
+            zoom_in.setFixedWidth(28)
             zoom_in.setToolTip("Zoom in")
             zoom_in.clicked.connect(zoom_target.zoom_in)
             fit_btn = QPushButton("Fit", header_box)
@@ -731,8 +750,9 @@ class ReviewWindow(QMainWindow):
     def _recognized(self, result):
         if result.request_id != self._ocr_request_id:
             return
-        self._raw = result.latex
-        self._editor.setPlainText(result.latex)
+        formatted = format_latex_multiline(result.latex)
+        self._raw = formatted
+        self._editor.setPlainText(formatted)
         self._editor.setFocus()
         self._set_status(
             f"Recognition complete · {result.elapsed_seconds:.2f} s",

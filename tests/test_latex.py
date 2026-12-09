@@ -1,6 +1,6 @@
 import unittest
 
-from mathclip.latex import normalize_ocr_text
+from mathclip.latex import format_latex_multiline, normalize_ocr_text
 
 
 class NormalizeOCRTextTests(unittest.TestCase):
@@ -34,3 +34,21 @@ class NormalizeOCRTextTests(unittest.TestCase):
         ):
             with self.subTest(latex=latex):
                 self.assertEqual(normalize_ocr_text(latex), latex)
+
+
+class FormatLatexMultilineTests(unittest.TestCase):
+    def test_single_line_formula_is_unchanged(self):
+        src = r"x^2 + y^2 = z^2"
+        self.assertEqual(format_latex_multiline(src), src)
+
+    def test_aligned_environment_gets_line_breaks_and_indentation(self):
+        src = r"\left\{ \begin{aligned} a &= 1 \\ b &= 2 \\ \end{aligned} \right."
+        expected = (
+            "\\left\\{\n"
+            "\\begin{aligned}\n"
+            "  a &= 1 \\\\\n"
+            "  b &= 2 \\\\\n"
+            "\\end{aligned}\n"
+            "\\right."
+        )
+        self.assertEqual(format_latex_multiline(src), expected)
