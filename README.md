@@ -23,7 +23,7 @@ any misread symbols in **LaTeX source**.
 
 ### Get started
 
-Download `MathClip.exe` from [Releases](https://github.com/KnightChaser/MathClip/releases/tag/v0.1.2)
+Download `MathClip.exe` from [Releases](https://github.com/KnightChaser/MathClip/releases/tag/v0.2.0)
 and run it on Windows x64. MathClip was tested on Windows 11. The executable
 includes its runtime and model, so running it requires no network connection
 or separate Python, Node.js, or TeX installation.
@@ -32,8 +32,16 @@ or separate Python, Node.js, or TeX installation.
    Press **Esc** to cancel the capture.
 2. Compare the **Original capture** and **Rendered preview**. Edit the
    **LaTeX source** if the OCR missed a character, a symbol, or a group.
+   Use **Retry** or **Retry with adjustments…** to re-run OCR on the original
+   capture (with optional contrast, brightness, inversion, grayscale,
+   auto-contrast, auto-crop, and padding) without capturing again.
    Use **Reset to OCR** to restore the original transcription.
-3. Choose the copy format you need:
+3. Switch between the bundled **Pix2Text MFR 1.5** (default), **Pix2Text MFR 1.5 (Cached)**,
+   or optional downloadable **PP-FormulaNet_plus-M** via the model dropdown and
+   **Models…** manager. Choose **System**, **Light**, or **Dark** appearance
+   from the theme selector, and use **About** to view third-party notices or
+   check for updates.
+4. Choose the copy format you need:
 
    | Button | Clipboard output |
    | --- | --- |
@@ -110,7 +118,7 @@ MathClip은 화면에 표시된 수식을 캡처해 편집 가능한 LaTeX로 �
 
 ### 사용법
 
-[릴리스](https://github.com/KnightChaser/MathClip/releases/tag/v0.1.2)에서
+[릴리스](https://github.com/KnightChaser/MathClip/releases/tag/v0.2.0)에서
 `MathClip.exe`를 내려받아 Windows x64에서 실행하세요. Windows 11에서
 동작을 확인했습니다. 실행 파일에 런타임과 모델이 포함되어 있어 인터넷
 연결이나 별도의 Python, Node.js, TeX 설치 없이 사용할 수 있습니다.

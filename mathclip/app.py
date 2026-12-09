@@ -620,9 +620,7 @@ class ReviewWindow(QMainWindow):
             box.setIcon(QMessageBox.Icon.Information)
             box.setWindowTitle("Update available")
             box.setText(result.message)
-            open_btn = box.addButton(
-                "Open Releases", QMessageBox.ButtonRole.AcceptRole
-            )
+            open_btn = box.addButton("Open Releases", QMessageBox.ButtonRole.AcceptRole)
             box.addButton("Close", QMessageBox.ButtonRole.RejectRole)
             box.exec()
             if box.clickedButton() == open_btn:
