@@ -31,15 +31,42 @@ def normalize_ocr_text(latex: str) -> str:
 
 
 _ENV_TOKEN = re.compile(
-    r"\\begin\s*\{[^}]+\}(?:\s*\[[^\]]*\])?(?:\s*\{[^}]*\})?"
+    r"\\begin\s*\{(?:array|tabular)\}(?:\s*\[[^\]]*\])?(?:\s*\{[^}]*\})?"
+    r"|\\begin\s*\{[^}]+\}(?:\s*\[[^\]]*\])?"
     r"|\\end\s*\{[^}]+\}"
     r"|\\\\"
 )
+_TEXT_CMD = re.compile(r"\\(?:text|textrm|textnormal)\s*\{[^{}]*\}")
+
+
+def _tidy_math_segment(segment: str) -> str:
+    segment = re.sub(r"(\\[A-Za-z]+)\s+\{", r"\1{", segment)
+    segment = re.sub(r"\s*([_^])\s*", r"\1", segment)
+    segment = re.sub(r"\{\s+", "{", segment)
+    segment = re.sub(r"\s+\}", "}", segment)
+    segment = re.sub(r"\}\s+\{", "}{", segment)
+    segment = re.sub(r"\(\s+", "(", segment)
+    segment = re.sub(r"\s+\)", ")", segment)
+    return segment
+
+
+def tidy_math_spacing(latex: str) -> str:
+    """Tighten redundant token spaces in math mode without altering text commands."""
+    parts: list[str] = []
+    pos = 0
+    for match in _TEXT_CMD.finditer(latex):
+        if match.start() > pos:
+            parts.append(_tidy_math_segment(latex[pos : match.start()]))
+        parts.append(match.group(0))
+        pos = match.end()
+    if pos < len(latex):
+        parts.append(_tidy_math_segment(latex[pos:]))
+    return "".join(parts)
 
 
 def format_latex_multiline(latex: str) -> str:
     """Format multi-line LaTeX environments with line breaks and 2-space indentation."""
-    text = latex.strip()
+    text = tidy_math_spacing(latex.strip())
     if not text or ("\\begin" not in text and "\\\\" not in text):
         return text
 

@@ -1,6 +1,10 @@
 import unittest
 
-from mathclip.latex import format_latex_multiline, normalize_ocr_text
+from mathclip.latex import (
+    format_latex_multiline,
+    normalize_ocr_text,
+    tidy_math_spacing,
+)
 
 
 class NormalizeOCRTextTests(unittest.TestCase):
@@ -52,3 +56,27 @@ class FormatLatexMultilineTests(unittest.TestCase):
             "\\right."
         )
         self.assertEqual(format_latex_multiline(src), expected)
+
+    def test_matrix_does_not_swallow_first_cell_and_tidies_spacing(self):
+        src = (
+            r"J _ { f } ( \mathbf { x } ) = \left( \begin{matrix} "
+            r"{ \frac { \partial f _ { 1 } } { \partial x _ { 1 } } } & { \dots } \\ "
+            r"{ \vdots } & { \ddots } \\ "
+            r"\end{matrix} \right) \in \mathbb { R } ^ { m \times n }"
+        )
+        formatted = format_latex_multiline(src)
+        self.assertIn(
+            "J_{f} (\\mathbf{x}) = \\left(\n\\begin{matrix}\n  {", formatted
+        )
+        self.assertIn("\\frac{\\partial f_{1}}{\\partial x_{1}}", formatted)
+        self.assertIn("\\in \\mathbb{R}^{m \\times n}", formatted)
+
+    def test_array_keeps_column_spec_and_text_preserves_prose_spaces(self):
+        src = r"\begin{array}{c|c} a & b \\ \end{array} \text{ is open }"
+        formatted = format_latex_multiline(src)
+        self.assertTrue(formatted.startswith("\\begin{array}{c|c}\n  a & b \\\\"))
+        self.assertTrue(formatted.endswith("\\text{ is open }"))
+        self.assertEqual(
+            tidy_math_spacing(r"\partial f _ { 1 } \text{ is open }"),
+            r"\partial f_{1} \text{ is open }",
+        )
