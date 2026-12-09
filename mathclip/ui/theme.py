@@ -139,6 +139,70 @@ QSplitter::handle {
     width: 4px;
     height: 4px;
 }
+QToolTip {
+    background-color: #ffffff;
+    color: #0f172a;
+    border: 1px solid #cbd5e1;
+    padding: 4px 6px;
+}
+QScrollBar:vertical, QScrollBar:horizontal {
+    background-color: #f1f5f9;
+    width: 10px;
+    height: 10px;
+    margin: 0;
+}
+QScrollBar::handle:vertical, QScrollBar::handle:horizontal {
+    background-color: #cbd5e1;
+    border-radius: 5px;
+    min-height: 24px;
+    min-width: 24px;
+}
+QScrollBar::add-line, QScrollBar::sub-line {
+    width: 0;
+    height: 0;
+}
+QCheckBox::indicator {
+    width: 16px;
+    height: 16px;
+    border: 1px solid #94a3b8;
+    border-radius: 4px;
+    background-color: #ffffff;
+}
+QCheckBox::indicator:checked {
+    background-color: #0284c7;
+    border-color: #0284c7;
+}
+QSlider::groove:horizontal {
+    height: 4px;
+    background-color: #cbd5e1;
+    border-radius: 2px;
+}
+QSlider::handle:horizontal {
+    width: 14px;
+    height: 14px;
+    margin: -5px 0;
+    border-radius: 7px;
+    background-color: #0284c7;
+}
+QProgressBar {
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    background-color: #f1f5f9;
+    text-align: center;
+}
+QProgressBar::chunk {
+    background-color: #0284c7;
+    border-radius: 3px;
+}
+QMenu {
+    background-color: #ffffff;
+    color: #0f172a;
+    border: 1px solid #cbd5e1;
+}
+QMenu::item:selected {
+    background-color: #e0f2fe;
+    color: #0f172a;
+}
 """
 
 _DARK_QSS = """
@@ -281,6 +345,70 @@ QSplitter::handle {
     background-color: #374151;
     width: 4px;
     height: 4px;
+}
+QToolTip {
+    background-color: #1f2937;
+    color: #f8fafc;
+    border: 1px solid #475569;
+    padding: 4px 6px;
+}
+QScrollBar:vertical, QScrollBar:horizontal {
+    background-color: #0f172a;
+    width: 10px;
+    height: 10px;
+    margin: 0;
+}
+QScrollBar::handle:vertical, QScrollBar::handle:horizontal {
+    background-color: #334155;
+    border-radius: 5px;
+    min-height: 24px;
+    min-width: 24px;
+}
+QScrollBar::add-line, QScrollBar::sub-line {
+    width: 0;
+    height: 0;
+}
+QCheckBox::indicator {
+    width: 16px;
+    height: 16px;
+    border: 1px solid #475569;
+    border-radius: 4px;
+    background-color: #1f2937;
+}
+QCheckBox::indicator:checked {
+    background-color: #0ea5e9;
+    border-color: #0ea5e9;
+}
+QSlider::groove:horizontal {
+    height: 4px;
+    background-color: #334155;
+    border-radius: 2px;
+}
+QSlider::handle:horizontal {
+    width: 14px;
+    height: 14px;
+    margin: -5px 0;
+    border-radius: 7px;
+    background-color: #0ea5e9;
+}
+QProgressBar {
+    border: 1px solid #374151;
+    border-radius: 4px;
+    background-color: #111827;
+    text-align: center;
+}
+QProgressBar::chunk {
+    background-color: #0ea5e9;
+    border-radius: 3px;
+}
+QMenu {
+    background-color: #1f2937;
+    color: #f3f4f6;
+    border: 1px solid #374151;
+}
+QMenu::item:selected {
+    background-color: #0284c7;
+    color: #ffffff;
 }
 """
 
