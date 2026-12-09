@@ -1,189 +1,164 @@
-<img src="mathclip/assets/mathclip.png" alt="MathClip logo" width="128">
-
 # MathClip
 
-MathClip is a Windows utility that turns formulas on your screen into editable
-LaTeX. It is useful when a PDF, slide, or web page only gives you a rendered
-formula. Recognition and preview run locally.
+> **English** | [한국어](#한국어)
 
-[English](#english) · [한국어](#한국어)
+**MathClip** is a lightweight, **100% offline** Windows desktop utility for capturing mathematical formulas from your screen, recognizing them into clean LaTeX, previewing the rendered math side-by-side, and copying the result to your clipboard.
 
-![MathClip showing the original capture, rendered preview, LaTeX editor, and copy buttons](docs/mathclip-review.png)
+<p align="center">
+  <img src="docs/mathclip-review.png" alt="MathClip v0.2.1 Review Window" width="880" />
+</p>
 
-**Handwritten OCR.** The same integral, handwritten twice.
+> [!NOTE]
+> **Verify before use:** OCR models can occasionally misread symbols, subscripts, or spacing—especially on low-resolution, handwritten, or densely packed formulas. Always compare the **Original capture** against the **Rendered preview** and **LaTeX source** before pasting into important documents.
 
-| Lower limit misread as `-x` | Lower limit correctly read as `-\infty` |
-| --- | --- |
-| ![Handwritten integral with the lower limit rendered as minus x](docs/mathclip-handwritten-review.png) | ![Handwritten integral with the lower limit rendered as minus infinity](docs/mathclip-handwritten-correct.png) |
+---
 
-Compare the rendered preview with the original before copying, and correct
-any misread symbols in **LaTeX source**.
+## Major Features & Usability Highlights
 
-## English
+- **100% Offline Multi-Engine OCR**:
+  - **Pix2Text MFR 1.5 (Bundled)**: Default offline model ready out of the box.
+  - **Pix2Text MFR 1.5 (Cached) (Bundled)**: KV-cached variant for faster repeated inference.
+  - **PP-FormulaNet_plus-M (Optional)**: Downloadable from the built-in **Model Manager** with SHA-256 verification.
+- **Side-by-Side Comparison with Zoom, Pan & Fit**:
+  - Inspect **Original capture** and **Rendered preview** side by side with synchronized `-` / `+` zoom, drag-to-pan, and one-click **Fit** controls.
+  - Copy the rendered formula directly as an image (`Copy image`) or edit the LaTeX source live.
+- **Formatted Multi-Line LaTeX Editor**:
+  - Automatically tidies math-mode spacing and formats multi-line environments (`\begin{matrix}`, `\begin{aligned}`, etc.) with clean indentation.
+  - One-click **Reset to OCR**, **Copy LaTeX**, **Copy Unicode**, **Copy Markdown inline** (`$...$`), and **Copy Markdown block** (`$$...$$`).
+- **Retry & Image Adjustments**:
+  - If recognition misses a symbol, click **Retry** or open **Adjust...** to tune contrast, brightness, padding, grayscale, invert colors, auto-contrast, and auto-crop with a live before/after preview.
+- **Light, Dark & System Themes + Model Manager + About**:
+  - Switch themes on the fly from the toolbar, manage optional OCR models in **Models...**, and check for GitHub releases or view third-party notices in **About**.
 
-### Get started
+---
 
-Download `MathClip.exe` from [Releases](https://github.com/KnightChaser/MathClip/releases/tag/v0.2.1)
-and run it on Windows x64. MathClip was tested on Windows 11. The executable
-includes its runtime and model, so running it requires no network connection
-or separate Python, Node.js, or TeX installation.
+## Visual Tour
 
-1. Click **Capture area** or press **Ctrl+Alt+M** and drag around one formula.
-   Press **Esc** to cancel the capture.
-2. Compare the **Original capture** and **Rendered preview**. Edit the
-   **LaTeX source** if the OCR missed a character, a symbol, or a group.
-   Use **Retry** or **Retry with adjustments…** to re-run OCR on the original
-   capture (with optional contrast, brightness, inversion, grayscale,
-   auto-contrast, auto-crop, and padding) without capturing again.
-   Use **Reset to OCR** to restore the original transcription.
-3. Switch between the bundled **Pix2Text MFR 1.5** (default), **Pix2Text MFR 1.5 (Cached)**,
-   or optional downloadable **PP-FormulaNet_plus-M** via the model dropdown and
-   **Models…** manager. Choose **System**, **Light**, or **Dark** appearance
-   from the theme selector, and use **About** to view third-party notices or
-   check for updates.
-4. Choose the copy format you need:
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/mathclip-review-hausdorff.png" alt="Complex formula recognition" width="440" /><br />
+      <sub><b>Complex notation</b> — Hausdorff measure with underbrace &amp; stacked limits</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/mathclip-review-multiline.jpg" alt="Multi-line formula recognition" width="440" /><br />
+      <sub><b>Multi-line formulas</b> — Closure axioms with clean aligned output</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/mathclip-adjustments.png" alt="Retry with adjustments dialog" width="440" /><br />
+      <sub><b>Retry with adjustments</b> — Contrast, brightness, padding &amp; auto-crop</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/mathclip-models.png" alt="Model Manager dialog" width="440" /><br />
+      <sub><b>Model Manager</b> — Download, verify (SHA-256), and manage optional models</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/mathclip-handwritten-review.png" alt="Handwritten formula capture" width="440" /><br />
+      <sub><b>Handwritten input</b> — Capture &amp; edit handwritten equations</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/mathclip-about.png" alt="About MathClip dialog" width="440" /><br />
+      <sub><b>About &amp; Updates</b> — Markdown third-party notices &amp; manual update check</sub>
+    </td>
+  </tr>
+</table>
 
-   | Button | Clipboard output |
-   | --- | --- |
-   | **Copy LaTeX** | The current LaTeX source |
-   | **Copy Unicode** | Plain text for supported formulas. Layout or styling loss requires confirmation. Unsupported formulas leave the clipboard unchanged. |
-   | **Copy Markdown inline** | Inline math wrapped in single dollar signs |
-   | **Copy Markdown block** | Display math wrapped in double dollar signs on separate lines |
-   | **Copy image** | The whole rendered formula on a white background, with padding. It includes portions outside the visible preview. |
+---
 
-The close button hides MathClip in the system tray so the capture shortcut
-stays available. Choose **Exit** from the tray menu to quit. OCR can produce
-valid LaTeX that differs from the screenshot, so review the result before
-using it.
+## Quick Start (Windows)
 
-### Build from source
+1. Download the latest release assets from [GitHub Releases (v0.2.1)](https://github.com/KnightChaser/MathClip/releases/tag/v0.2.1).
+2. Keep `MathClip.exe` together with `MathClip-third-party-notices.zip` (and verify checksums against `SHA256SUMS.txt` if desired).
+3. Launch `MathClip.exe`. Use **Capture area** (or `Ctrl+Alt+M` when available) to select a formula on screen, verify the rendered preview, and copy the LaTeX, Unicode, Markdown, or image.
 
-Use 64-bit Windows and PowerShell. Install [uv](https://docs.astral.sh/uv/)
-if needed, then reopen PowerShell:
+---
 
-```powershell
-winget install --id astral-sh.uv -e
-```
+## Build from Source (Developers)
 
-From the repository root:
-
-```powershell
-.\scripts\build.ps1
-```
-
-The script uses Python 3.12, installs the versions in `uv.lock`, fetches the
-pinned model and renderer assets, and verifies their SHA-256 hashes against
-`vendor-lock.json`. A first build needs internet access if dependencies or
-assets are missing. After they are cached, use `.\scripts\build.ps1 -Offline`.
-If your uv executable is outside PATH, pass its full path with `-Uv`.
-Before rebuilding, exit MathClip from the tray so Windows can replace the EXE.
-
-The result is `dist\MathClip.exe`. Build output includes the absolute path,
-size, and SHA-1, SHA-256, and SHA-512 digests. The same digests are written to
-`dist\MathClip.sha1`, `dist\MathClip.sha256`, and `dist\MathClip.sha512`.
-For a downloaded EXE, use `Get-FileHash .\MathClip.exe -Algorithm SHA256`
-and compare it with the first field in the matching `MathClip.sha256` release asset.
-SHA-1 is provided for compatibility.
-
-### Dependencies
-
-| Component | What MathClip uses it for |
-| --- | --- |
-| Python 3.12 and uv | Build environment and dependency management. The packaged EXE includes Python. |
-| Pix2Text MFR 1.5, ONNX Runtime, and tokenizers | OCR model, local CPU inference, and decoding into LaTeX |
-| PySide6, Qt Widgets, Qt WebEngine, and Qt PDF | Windows review interface, local preview, and full-formula image export |
-| KaTeX | Rendering LaTeX with bundled scripts, styles, and fonts |
-| Pillow and NumPy | Image capture and OCR image preparation |
-| PyInstaller | Bundling the app and its runtime dependencies into one EXE. Supporting files are extracted to a temporary folder at runtime. |
-
-See [third-party resources](THIRD_PARTY.md) for upstream projects, source,
-and licensing information. To run the source and check changes:
+**Prerequisites:** Windows x64, Python 3.12 (x64), and [`uv`](https://docs.astral.sh/uv/).
 
 ```powershell
+# 1. Sync locked dependencies
 uv sync --locked --python 3.12
-uv run --no-sync python scripts/vendor.py
-uv run --no-sync python launcher.py
-uv run --no-sync python -m unittest discover -s tests -v
-uv run --no-sync ruff check .
-uv run --no-sync ruff format --check .
-```
 
-## 한국어
+# 2. Run lint, format check, and unit tests
+uv run ruff format --check
+uv run ruff check
+uv run pytest
 
-### 무엇을 하는 프로그램인가요?
+# 3. Run from source
+uv run python -m mathclip
 
-MathClip은 화면에 표시된 수식을 캡처해 편집 가능한 LaTeX로 변환하는 Windows
-유틸리티입니다. PDF나 발표 자료, 웹페이지에서 수식 원본을 복사하기 어려울 때
-쓸 수 있습니다. 수식 인식과 미리보기는 PC에서 처리합니다.
-
-### 사용법
-
-[릴리스](https://github.com/KnightChaser/MathClip/releases/tag/v0.2.1)에서
-`MathClip.exe`를 내려받아 Windows x64에서 실행하세요. Windows 11에서
-동작을 확인했습니다. 실행 파일에 런타임과 모델이 포함되어 있어 인터넷
-연결이나 별도의 Python, Node.js, TeX 설치 없이 사용할 수 있습니다.
-
-1. **Capture area**를 누르거나 **Ctrl+Alt+M**을 누른 뒤 수식 하나를
-   드래그해 선택합니다. 캡처를 취소하려면 **Esc**를 누릅니다.
-2. 왼쪽 **Original capture**와 오른쪽 **Rendered preview**를 비교합니다.
-   인식 결과에 잘못된 글자, 기호, 괄호가 있으면 **LaTeX source**에서
-   수정합니다. **Reset to OCR**로 최초 인식 결과를 불러올 수 있습니다.
-3. 필요한 형식으로 복사합니다.
-
-   | 버튼 | 클립보드에 복사되는 내용 |
-   | --- | --- |
-   | **Copy LaTeX** | 편집기에 있는 LaTeX 소스 |
-   | **Copy Unicode** | 지원되는 수식의 일반 텍스트 표현. 배치나 글꼴 정보가 사라지는 경우 확인을 요청합니다. 미지원 수식은 기존 클립보드를 유지합니다. |
-   | **Copy Markdown inline** | 수식 양쪽에 달러 기호 하나씩 붙인 인라인 수식 |
-   | **Copy Markdown block** | 위아래 줄에 달러 기호 두 개씩 붙인 블록 수식 |
-   | **Copy image** | 흰 배경과 여백이 있는 수식 이미지. 미리보기 영역을 넘어가는 부분도 포함합니다. |
-
-창의 닫기 버튼을 누르면 단축키를 계속 쓸 수 있도록 시스템 트레이에
-남습니다. 프로그램을 종료하려면 트레이 메뉴에서 **Exit**를 선택하세요.
-OCR 결과가 정상적으로 렌더링되더라도 원본과 다른 기호가 들어갈 수 있으니
-복사 전에 비교해 주세요.
-
-### 소스에서 빌드하기
-
-64비트 Windows와 PowerShell을 사용합니다.
-[uv](https://docs.astral.sh/uv/)가 없다면 설치한 다음 PowerShell을 새로 엽니다.
-
-```powershell
-winget install --id astral-sh.uv -e
-```
-
-저장소 루트에서 실행합니다.
-
-```powershell
+# 4. Build the standalone Windows one-file executable (dist\MathClip.exe)
 .\scripts\build.ps1
 ```
 
-스크립트가 Python 3.12와 `uv.lock`에 고정된 패키지를 준비합니다.
-모델과 렌더러를 내려받아 `vendor-lock.json`의 SHA-256으로 확인한 뒤
-`dist\MathClip.exe`를 만듭니다. 처음 빌드할 때 누락된 패키지나 리소스를
-받으려면 인터넷 연결이 필요합니다. 캐시가 준비된 뒤에는
-`.\scripts\build.ps1 -Offline`으로 빌드할 수 있습니다.
-uv가 PATH에 없다면 `-Uv`로 실행 파일의 절대 경로를 지정하세요.
-다시 빌드할 때는 기존 MathClip을 트레이에서 종료해야 EXE를 교체할 수 있습니다.
+To build completely offline using already-cached vendor inputs:
 
-빌드가 끝나면 콘솔에 EXE의 경로와 크기, SHA-1·SHA-256·SHA-512가 표시됩니다.
-같은 값이 `dist\MathClip.sha1`, `dist\MathClip.sha256`, `dist\MathClip.sha512`
-에도 저장됩니다. 내려받은 EXE를 검증할 때는
-`Get-FileHash .\MathClip.exe -Algorithm SHA256`의 결과를 같은 릴리스에
-있는 `MathClip.sha256` 파일의 첫 번째 값과 비교하세요. SHA-1은 호환성
-목적으로 제공합니다.
+```powershell
+.\scripts\build.ps1 -Offline
+```
 
-### 외부 의존성
+---
 
-| 구성 요소 | 역할 |
-| --- | --- |
-| Python 3.12, uv | 빌드 환경과 패키지 관리. 배포 EXE에는 Python 런타임이 포함됩니다. |
-| Pix2Text MFR 1.5, ONNX Runtime, tokenizers | 수식 인식, 로컬 CPU 추론, LaTeX 문자열 복원 |
-| PySide6, Qt Widgets, Qt WebEngine, Qt PDF | Windows 검토 창, 로컬 수식 미리보기, 전체 수식의 이미지 출력 |
-| KaTeX | 로컬 스크립트·스타일·글꼴을 이용한 LaTeX 렌더링 |
-| Pillow, NumPy | 이미지 캡처와 OCR 입력 준비 |
-| PyInstaller | 프로그램과 런타임을 단일 EXE로 묶습니다. 실행 시 지원 파일을 임시 폴더에 풉니다. |
+<a id="한국어"></a>
 
-각 프로젝트의 출처와 라이선스는 [외부 의존성 안내](THIRD_PARTY.md)에서
-확인할 수 있습니다. 소스 실행과 테스트는 위 영문 개발 명령을 그대로
-사용하면 됩니다.
+# MathClip (한국어)
+
+**MathClip**은 화면의 수학 공식을 캡처하여 **100% 오프라인**으로 LaTeX 코드로 인식하고, 원본 캡처와 렌더링된 수식을 나란히 비교·수정한 뒤 클립보드에 복사할 수 있는 가벼운 Windows 데스크톱 유틸리티입니다.
+
+> [!NOTE]
+> **사용 전 확인 권장:** OCR 모델은 해상도가 낮거나 필기체이거나 기호가 조밀한 수식에서 일부 기호, 첨자 또는 띄어쓰기를 잘못 인식할 수 있습니다. 중요한 문서에 붙여넣기 전에 반드시 **Original capture**와 **Rendered preview**, **LaTeX source**를 대조해 확인하세요.
+
+## 주요 기능 및 사용성
+
+- **100% 오프라인 멀티 엔진 OCR**:
+  - **Pix2Text MFR 1.5 (Bundled)**: 별도 설정 없이 바로 사용할 수 있는 기본 오프라인 모델입니다.
+  - **Pix2Text MFR 1.5 (Cached) (Bundled)**: KV 캐시를 활용해 반복 추론 속도를 높인 모델입니다.
+  - **PP-FormulaNet_plus-M (Optional)**: 내장 **Model Manager**에서 SHA-256 무결성 검증과 함께 다운로드해 사용할 수 있습니다.
+- **나란히 비교 뷰 (확대/축소, 이동, Fit)**:
+  - **Original capture**와 **Rendered preview**를 나란히 보며 `-` / `+` 확대·축소, 드래그 이동, **Fit** 버튼으로 수식을 편리하게 대조할 수 있습니다.
+  - 렌더링된 수식을 이미지로 바로 복사(`Copy image`)할 수도 있습니다.
+- **가독성 높은 멀티라인 LaTeX 편집기**:
+  - 수식 공백을 깔끔하게 정리하고 `\begin{matrix}`, `\begin{aligned}` 등 여러 줄 환경을 들여쓰기와 함께 자동 포맷팅합니다.
+  - **Reset to OCR**, **Copy LaTeX**, **Copy Unicode**, **Copy Markdown inline** (`$...$`), **Copy Markdown block** (`$$...$$`) 버튼을 제공합니다.
+- **재시도 및 이미지 보정 (Retry & Adjustments)**:
+  - 인식이 아쉽다면 **Retry** 또는 **Adjust...**를 열어 대비, 밝기, 여백(Padding), 흑백 변환, 색 반전, 자동 대비, 자동 자르기(Auto crop)를 실시간 미리보기로 조정한 뒤 다시 인식할 수 있습니다.
+- **테마 전환 · 모델 관리자 · 정보 창**:
+  - 상단 툴바에서 Light / Dark / System 테마를 즉시 전환하고, **Models...**에서 추가 모델을 관리하며, **About**에서 업데이트 확인 및 오픈소스 라이선스 안내를 볼 수 있습니다.
+
+## 빠른 시작 (Windows)
+
+1. [GitHub Releases (v0.2.1)](https://github.com/KnightChaser/MathClip/releases/tag/v0.2.1)에서 최신 릴리즈 파일을 다운로드합니다.
+2. `MathClip.exe`와 `MathClip-third-party-notices.zip`을 같은 폴더에 두고 실행합니다(필요 시 `SHA256SUMS.txt`로 해시 검증).
+3. **Capture area**(또는 `Ctrl+Alt+M`)로 화면의 수식을 드래그해 캡처한 뒤, 렌더링 결과를 확인하고 LaTeX / Unicode / Markdown / 이미지로 복사합니다.
+
+## 소스에서 빌드하기 (개발자용)
+
+**요구 사항:** Windows x64, Python 3.12 (x64), [`uv`](https://docs.astral.sh/uv/)
+
+```powershell
+# 1. 잠금된 의존성 동기화
+uv sync --locked --python 3.12
+
+# 2. 포맷, 린트 및 단위 테스트 실행
+uv run ruff format --check
+uv run ruff check
+uv run pytest
+
+# 3. 소스에서 직접 실행
+uv run python -m mathclip
+
+# 4. Windows 단일 실행 파일 빌드 (dist\MathClip.exe)
+.\scripts\build.ps1
+```
+
+이미 캐시된 벤더 파일로 완전 오프라인 빌드를 수행하려면 `-Offline` 옵션을 사용하세요:
+
+```powershell
+.\scripts\build.ps1 -Offline
+```
