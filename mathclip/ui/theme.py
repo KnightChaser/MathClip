@@ -80,6 +80,10 @@ QFrame#toolbarSeparator {
     background-color: #cbd5e1;
     max-width: 1px;
 }
+QFrame#sectionSeparator {
+    background-color: #cbd5e1;
+    max-height: 1px;
+}
 QFrame[frameShape="6"] {
     border: 1px solid #e2e8f0;
     border-radius: 6px;
@@ -173,6 +177,10 @@ QPushButton#primaryButton:disabled {
 QFrame#toolbarSeparator {
     background-color: #374151;
     max-width: 1px;
+}
+QFrame#sectionSeparator {
+    background-color: #374151;
+    max-height: 1px;
 }
 QFrame[frameShape="6"] {
     border: 1px solid #374151;

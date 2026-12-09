@@ -94,8 +94,13 @@ class _OriginalView(QWidget):
         self._pan = QPointF(0.0, 0.0)
         self._drag_start = None
 
-    def set_image(self, image):
+    def set_image(self, image, *, preserve_view: bool = False):
         self._original = QPixmap.fromImage(ImageQt(image))
+        if preserve_view and not self._fit_mode:
+            self._clamp_pan()
+            self._update_cursor()
+            self.update()
+            return
         self.reset_fit()
 
     def reset_fit(self):
@@ -226,12 +231,26 @@ class _AdjustmentsDialog(QDialog):
         self._source = image.copy()
 
         self._original_view = _OriginalView()
+        self._original_view.setMinimumSize(0, 0)
         self._original_view.set_image(self._source)
         self._processed_view = _OriginalView()
+        self._processed_view.setMinimumSize(0, 0)
 
-        previews = QSplitter()
-        previews.addWidget(ReviewWindow._panel("Original", self._original_view))
-        previews.addWidget(ReviewWindow._panel("Processed", self._processed_view))
+        previews = QSplitter(Qt.Orientation.Horizontal)
+        previews.setChildrenCollapsible(False)
+        previews.setHandleWidth(8)
+        previews.addWidget(
+            ReviewWindow._panel(
+                "Original", self._original_view, zoom_target=self._original_view
+            )
+        )
+        previews.addWidget(
+            ReviewWindow._panel(
+                "Processed", self._processed_view, zoom_target=self._processed_view
+            )
+        )
+        previews.setStretchFactor(0, 1)
+        previews.setStretchFactor(1, 1)
         previews.setSizes([360, 360])
 
         self._contrast_slider, self._contrast_label, contrast_row = self._make_slider(
@@ -268,6 +287,8 @@ class _AdjustmentsDialog(QDialog):
             checkbox.toggled.connect(self._refresh_preview)
 
         form = QFormLayout()
+        form.setVerticalSpacing(8)
+        form.setHorizontalSpacing(12)
         form.addRow("Contrast", contrast_row)
         form.addRow("Brightness", brightness_row)
         form.addRow("Padding", padding_row)
@@ -284,8 +305,13 @@ class _AdjustmentsDialog(QDialog):
         cancel_button = QPushButton("Cancel")
         cancel_button.clicked.connect(self.reject)
         retry_button = QPushButton("Retry OCR")
+        retry_button.setObjectName("primaryButton")
         retry_button.setDefault(True)
         retry_button.clicked.connect(self.accept)
+
+        separator = QFrame(self)
+        separator.setObjectName("sectionSeparator")
+        separator.setFixedHeight(1)
 
         buttons = QHBoxLayout()
         buttons.addWidget(reset_button)
@@ -294,9 +320,12 @@ class _AdjustmentsDialog(QDialog):
         buttons.addWidget(retry_button)
 
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(14, 12, 14, 12)
+        layout.setSpacing(10)
         layout.addWidget(previews, 1)
         layout.addLayout(form)
         layout.addLayout(toggles)
+        layout.addWidget(separator)
         layout.addLayout(buttons)
 
         self._refresh_preview()
@@ -307,7 +336,9 @@ class _AdjustmentsDialog(QDialog):
         slider.setRange(minimum, maximum)
         slider.setValue(value)
         label = QLabel(f"{value}{suffix}")
-        label.setMinimumWidth(48)
+        label.setObjectName("secondaryText")
+        label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        label.setFixedWidth(48)
         slider.valueChanged.connect(lambda v: label.setText(f"{v}{suffix}"))
         row = QWidget()
         row_layout = QHBoxLayout(row)
@@ -339,7 +370,7 @@ class _AdjustmentsDialog(QDialog):
 
     def _refresh_preview(self):
         processed = preprocess_image(self._source, self.options())
-        self._processed_view.set_image(processed)
+        self._processed_view.set_image(processed, preserve_view=True)
 
 
 class ReviewWindow(QMainWindow):
