@@ -11,6 +11,7 @@ from PySide6.QtGui import QFontDatabase, QFontInfo, QIcon, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
+    QComboBox,
     QDialog,
     QFormLayout,
     QHBoxLayout,
@@ -28,17 +29,20 @@ from PySide6.QtWidgets import (
 )
 
 from .capture import DesktopSelection, enable_per_monitor_dpi
+from .models import ModelState, ModelStore, load_catalog
 from .ocr import (
     DEFAULT_MODEL_ID,
     EngineManager,
     OCRRequest,
     OCRWorker,
     PreprocessingOptions,
-    create_default_registry,
+    create_catalog_registry,
     preprocess_image,
 )
 from .outputs import UnicodeFidelity, to_markdown, to_unicode
 from .preview import FormulaPreview
+from .settings import SettingsStore
+from .ui import ModelManagerDialog
 
 _USER32 = ctypes.windll.user32
 _HOTKEY = 0x4D43
@@ -220,7 +224,11 @@ class ReviewWindow(QMainWindow):
         self._was_visible = False
         self._captured_image = None
         self._ocr_request_id = 0
-        self._active_model_id = DEFAULT_MODEL_ID
+        self._catalog = load_catalog()
+        self._model_store = ModelStore()
+        self._settings_store = SettingsStore()
+        self._settings = self._settings_store.load()
+        self._active_model_id = self._resolve_initial_model_id()
         self._last_preprocessing = PreprocessingOptions()
         self._raw = ""
         self._preview_available = False
@@ -232,7 +240,9 @@ class ReviewWindow(QMainWindow):
         self._selector = DesktopSelection(self)
         self._selector.selected.connect(self._handle_capture)
         self._selector.cancelled.connect(self._capture_cancelled)
-        self._engine_manager = EngineManager(create_default_registry())
+        self._engine_manager = EngineManager(
+            create_catalog_registry(self._catalog, self._model_store)
+        )
         self._ocr = OCRWorker(self._engine_manager, self)
         self._ocr.recognized.connect(self._recognized)
         self._ocr.failed.connect(self._failed)
@@ -247,6 +257,12 @@ class ReviewWindow(QMainWindow):
         self._retry.clicked.connect(self.retry_ocr)
         self._retry_adjusted = QPushButton("Retry with adjustments…")
         self._retry_adjusted.clicked.connect(self.retry_with_adjustments)
+        self._model_selector = QComboBox()
+        self._model_selector.setAccessibleName("OCR model")
+        self._model_selector.setMinimumWidth(200)
+        self._model_selector.currentIndexChanged.connect(self._model_selected)
+        self._manage_models = QPushButton("Models…")
+        self._manage_models.clicked.connect(self.open_model_manager)
         self._reset = QPushButton("Reset to OCR")
         self._reset.clicked.connect(lambda: self._editor.setPlainText(self._raw))
         self._copy = QPushButton("Copy LaTeX")
@@ -295,6 +311,8 @@ class ReviewWindow(QMainWindow):
         header.addWidget(self._capture)
         header.addWidget(self._retry)
         header.addWidget(self._retry_adjusted)
+        header.addWidget(self._model_selector)
+        header.addWidget(self._manage_models)
         header.addStretch()
         header.addWidget(QLabel("Ctrl+Alt+M"))
         actions = QHBoxLayout()
@@ -334,6 +352,13 @@ class ReviewWindow(QMainWindow):
         self._tray.setContextMenu(self._tray_menu)
         self._tray.activated.connect(self._tray_activated)
         self._tray.show()
+        self._refresh_model_selector()
+        if self._settings.selected_model_id != self._active_model_id:
+            self._settings.selected_model_id = self._active_model_id
+            self._settings_store.save(self._settings)
+            self._status.setText(
+                "Saved OCR model was unavailable; switched to Pix2Text MFR 1.5."
+            )
         self._sync_controls()
 
     @staticmethod
@@ -471,12 +496,99 @@ class ReviewWindow(QMainWindow):
             preprocessing=self._last_preprocessing,
         )
 
+    def _resolve_initial_model_id(self) -> str:
+        candidate = self._settings.selected_model_id
+        for entry in self._catalog:
+            if entry.model_id == candidate:
+                if self._model_store.status(entry) in {
+                    ModelState.BUNDLED,
+                    ModelState.INSTALLED,
+                }:
+                    return candidate
+                break
+        return DEFAULT_MODEL_ID
+
+    def _refresh_model_selector(self) -> None:
+        self._model_selector.blockSignals(True)
+        self._model_selector.clear()
+        selected_index = 0
+        for idx, entry in enumerate(self._catalog):
+            state = self._model_store.status(entry)
+            suffix = (
+                "Bundled"
+                if state == ModelState.BUNDLED
+                else "Installed"
+                if state == ModelState.INSTALLED
+                else "Not installed"
+                if state == ModelState.NOT_INSTALLED
+                else "Corrupted"
+            )
+            self._model_selector.addItem(
+                f"{entry.display_name} ({suffix})", entry.model_id
+            )
+            self._model_selector.setItemData(
+                idx,
+                f"{entry.description}\nLicense: {entry.license}",
+                Qt.ItemDataRole.ToolTipRole,
+            )
+            if entry.model_id == self._active_model_id:
+                selected_index = idx
+        self._model_selector.setCurrentIndex(selected_index)
+        self._model_selector.blockSignals(False)
+
+    def _model_selected(self, index: int) -> None:
+        if index < 0:
+            return
+        model_id = self._model_selector.itemData(index)
+        entry = next((e for e in self._catalog if e.model_id == model_id), None)
+        if entry is None:
+            return
+        state = self._model_store.status(entry)
+        if state not in {ModelState.BUNDLED, ModelState.INSTALLED}:
+            self._refresh_model_selector()
+            self._status.setText(
+                f"{entry.display_name} is not installed. "
+                "Use Models… to install it first."
+            )
+            return
+        self._active_model_id = model_id
+        self._settings.selected_model_id = model_id
+        self._settings_store.save(self._settings)
+        self._status.setText(f"Active OCR model: {entry.display_name}")
+
+    def open_model_manager(self) -> None:
+        if self._ocr.isRunning():
+            return
+        dialog = ModelManagerDialog(self._catalog, self._model_store, self)
+        dialog.models_changed.connect(self._on_models_changed)
+        dialog.exec()
+
+    def _on_models_changed(self) -> None:
+        active_entry = next(
+            (e for e in self._catalog if e.model_id == self._active_model_id), None
+        )
+        if active_entry is None or self._model_store.status(active_entry) not in {
+            ModelState.BUNDLED,
+            ModelState.INSTALLED,
+        }:
+            if not self._ocr.isRunning():
+                self._engine_manager.close()
+            self._active_model_id = DEFAULT_MODEL_ID
+            self._settings.selected_model_id = DEFAULT_MODEL_ID
+            self._settings_store.save(self._settings)
+            self._status.setText(
+                "Active model was removed; switched back to Pix2Text MFR 1.5."
+            )
+        self._refresh_model_selector()
+
     def _sync_controls(self):
         busy = self._ocr.isRunning()
         available = not busy and not self._copying_preview
         self._capture.setEnabled(available)
         self._retry.setEnabled(available and self._captured_image is not None)
         self._retry_adjusted.setEnabled(available and self._captured_image is not None)
+        self._model_selector.setEnabled(available)
+        self._manage_models.setEnabled(available)
         self._editor.setReadOnly(busy)
         self._reset.setEnabled(not busy and bool(self._raw))
         has_source = bool(self._editor.toPlainText().strip())
