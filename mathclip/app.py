@@ -42,7 +42,7 @@ from .ocr import (
 from .outputs import UnicodeFidelity, to_markdown, to_unicode
 from .preview import FormulaPreview
 from .settings import SettingsStore
-from .ui import ModelManagerDialog
+from .ui import ModelManagerDialog, apply_theme
 
 _USER32 = ctypes.windll.user32
 _HOTKEY = 0x4D43
@@ -66,10 +66,10 @@ class CaptureHotkey(QAbstractNativeEventFilter):
 class _OriginalView(QLabel):
     def __init__(self):
         super().__init__("The selected image will appear here.")
+        self.setObjectName("originalView")
         self.setAccessibleName("Original formula image")
         self.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.setMinimumSize(220, 150)
-        self.setStyleSheet("background:#f4f6fa;color:#344054;border:1px solid #d9e0eb")
         self._original = QPixmap()
 
     def set_image(self, image):
@@ -263,6 +263,13 @@ class ReviewWindow(QMainWindow):
         self._model_selector.currentIndexChanged.connect(self._model_selected)
         self._manage_models = QPushButton("Models…")
         self._manage_models.clicked.connect(self.open_model_manager)
+        self._theme_selector = QComboBox()
+        self._theme_selector.setAccessibleName("Appearance theme")
+        for label, mode in (("System", "system"), ("Light", "light"), ("Dark", "dark")):
+            self._theme_selector.addItem(label, mode)
+        theme_index = max(0, self._theme_selector.findData(self._settings.theme))
+        self._theme_selector.setCurrentIndex(theme_index)
+        self._theme_selector.currentIndexChanged.connect(self._theme_selected)
         self._reset = QPushButton("Reset to OCR")
         self._reset.clicked.connect(lambda: self._editor.setPlainText(self._raw))
         self._copy = QPushButton("Copy LaTeX")
@@ -313,6 +320,7 @@ class ReviewWindow(QMainWindow):
         header.addWidget(self._retry_adjusted)
         header.addWidget(self._model_selector)
         header.addWidget(self._manage_models)
+        header.addWidget(self._theme_selector)
         header.addStretch()
         header.addWidget(QLabel("Ctrl+Alt+M"))
         actions = QHBoxLayout()
@@ -352,6 +360,7 @@ class ReviewWindow(QMainWindow):
         self._tray.setContextMenu(self._tray_menu)
         self._tray.activated.connect(self._tray_activated)
         self._tray.show()
+        self._apply_current_theme()
         self._refresh_model_selector()
         if self._settings.selected_model_id != self._active_model_id:
             self._settings.selected_model_id = self._active_model_id
@@ -495,6 +504,20 @@ class ReviewWindow(QMainWindow):
             is_retry=True,
             preprocessing=self._last_preprocessing,
         )
+
+    def _apply_current_theme(self) -> None:
+        resolved = apply_theme(self._app, self._settings.theme)
+        self._preview.set_theme(resolved == "dark")
+
+    def _theme_selected(self, index: int) -> None:
+        if index < 0:
+            return
+        mode = self._theme_selector.itemData(index)
+        if not isinstance(mode, str):
+            return
+        self._settings.theme = mode
+        self._settings_store.save(self._settings)
+        self._apply_current_theme()
 
     def _resolve_initial_model_id(self) -> str:
         candidate = self._settings.selected_model_id

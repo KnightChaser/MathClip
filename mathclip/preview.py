@@ -34,6 +34,7 @@ _HTML = """<!doctype html>
 <script src="katex.min.js"></script>
 <style>
   body { margin: 0; padding: 20px; background: #fff; color: #152033; }
+  body.dark { background: #1f2937; color: #f3f4f6; }
   main { min-height: 80px; font-size: 21px; overflow: auto; }
   .image-measure {
     position: absolute; visibility: hidden; top: 0; left: 0;
@@ -42,7 +43,10 @@ _HTML = """<!doctype html>
   .image-measure .katex-display { margin: 0; }
   .image-measure .katex-html > .tag { position: static; margin-left: 1em; }
   @media print {
-    body { padding: PRINT_MARGINpx; print-color-adjust: exact; }
+    body, body.dark {
+      background: #fff; color: #152033;
+      padding: PRINT_MARGINpx; print-color-adjust: exact;
+    }
     main { min-height: 0; width: max-content; overflow: visible; outline: none; }
     .katex-display { margin: 0; }
     .katex-display > .katex { text-align: left; }
@@ -51,6 +55,9 @@ _HTML = """<!doctype html>
 </style>
 <main id="formula"></main>
 <script>
+window.setTheme = (dark) => {
+  document.body.classList.toggle("dark", Boolean(dark));
+};
 window.renderFormula = (latex) => {
   const target = document.getElementById("formula");
   target.replaceChildren();
@@ -101,6 +108,7 @@ class FormulaPreview(QWebEngineView):
         self.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
         self.setAccessibleName("Rendered formula")
         self._latex = ""
+        self._dark = False
         self._ready = False
         self._revision = 0
         self._image_revision = None
@@ -116,9 +124,15 @@ class FormulaPreview(QWebEngineView):
         if self._ready:
             self._render()
 
+    def set_theme(self, dark: bool):
+        self._dark = bool(dark)
+        if self._ready:
+            self.page().runJavaScript(f"window.setTheme({json.dumps(self._dark)})")
+
     def _loaded(self, ok):
         self._ready = ok
         if ok:
+            self.page().runJavaScript(f"window.setTheme({json.dumps(self._dark)})")
             self._render()
         else:
             self.error_changed.emit("The local preview could not be loaded.")

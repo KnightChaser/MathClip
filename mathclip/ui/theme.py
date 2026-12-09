@@ -1,0 +1,145 @@
+"""Light, Dark, and System appearance themes for MathClip."""
+
+import sys
+
+THEME_MODES = ("system", "light", "dark")
+
+_LIGHT_QSS = """
+QMainWindow, QDialog, QWidget {
+    background-color: #f8fafc;
+    color: #0f172a;
+}
+QLabel#originalView {
+    background-color: #f1f5f9;
+    color: #334155;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+}
+QPlainTextEdit, QComboBox {
+    background-color: #ffffff;
+    color: #0f172a;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    padding: 4px 8px;
+}
+QPlainTextEdit:focus, QComboBox:focus {
+    border-color: #2563eb;
+}
+QPushButton {
+    background-color: #ffffff;
+    color: #0f172a;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    padding: 5px 12px;
+}
+QPushButton:hover {
+    background-color: #f1f5f9;
+    border-color: #94a3b8;
+}
+QPushButton:disabled {
+    background-color: #f1f5f9;
+    color: #94a3b8;
+}
+QFrame[frameShape="6"] {
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    background-color: #ffffff;
+}
+QSplitter::handle {
+    background-color: #e2e8f0;
+    width: 4px;
+}
+"""
+
+_DARK_QSS = """
+QMainWindow, QDialog, QWidget {
+    background-color: #111827;
+    color: #e5e7eb;
+}
+QLabel#originalView {
+    background-color: #1f2937;
+    color: #cbd5e1;
+    border: 1px solid #374151;
+    border-radius: 6px;
+}
+QPlainTextEdit, QComboBox {
+    background-color: #1f2937;
+    color: #f3f4f6;
+    border: 1px solid #374151;
+    border-radius: 6px;
+    padding: 4px 8px;
+}
+QPlainTextEdit:focus, QComboBox:focus {
+    border-color: #60a5fa;
+}
+QComboBox QAbstractItemView {
+    background-color: #1f2937;
+    color: #f3f4f6;
+    selection-background-color: #2563eb;
+}
+QPushButton {
+    background-color: #1f2937;
+    color: #f3f4f6;
+    border: 1px solid #374151;
+    border-radius: 6px;
+    padding: 5px 12px;
+}
+QPushButton:hover {
+    background-color: #374151;
+    border-color: #4b5563;
+}
+QPushButton:disabled {
+    background-color: #111827;
+    color: #6b7280;
+    border-color: #1f2937;
+}
+QFrame[frameShape="6"] {
+    border: 1px solid #374151;
+    border-radius: 6px;
+    background-color: #1f2937;
+}
+QSplitter::handle {
+    background-color: #374151;
+    width: 4px;
+}
+"""
+
+
+def detect_system_dark() -> bool:
+    """Return True when Windows AppsUseLightTheme is 0; False otherwise."""
+    if sys.platform != "win32":
+        return False
+    try:
+        import winreg
+
+        with winreg.OpenKey(
+            winreg.HKEY_CURRENT_USER,
+            r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
+        ) as key:
+            value, _ = winreg.QueryValueEx(key, "AppsUseLightTheme")
+            return int(value) == 0
+    except OSError:
+        return False
+
+
+def resolve_theme(mode: str, *, system_dark: bool | None = None) -> str:
+    """Resolve 'system', 'light', or 'dark' to 'light' or 'dark'."""
+    normalized = (mode or "system").lower()
+    if normalized == "dark":
+        return "dark"
+    if normalized == "light":
+        return "light"
+    is_dark = detect_system_dark() if system_dark is None else system_dark
+    return "dark" if is_dark else "light"
+
+
+def build_stylesheet(resolved_theme: str) -> str:
+    """Return the Qt stylesheet for 'light' or 'dark'."""
+    return _DARK_QSS if resolved_theme == "dark" else _LIGHT_QSS
+
+
+def apply_theme(app, mode: str) -> str:
+    """Apply the resolved theme to QApplication and return 'light' or 'dark'."""
+    resolved = resolve_theme(mode)
+    app.setStyleSheet(build_stylesheet(resolved))
+    return resolved
