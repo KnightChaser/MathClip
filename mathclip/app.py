@@ -379,29 +379,40 @@ class ReviewWindow(QMainWindow):
         app.setWindowIcon(icon)
         self.setWindowIcon(icon)
         self._capture = QPushButton("Capture area")
+        self._capture.setObjectName("primaryButton")
+        self._capture.setToolTip("Capture a formula from screen (Ctrl+Alt+M)")
         self._capture.clicked.connect(self.capture)
         self._retry = QPushButton("Retry")
+        self._retry.setToolTip("Retry OCR on the current capture")
         self._retry.clicked.connect(self.retry_ocr)
-        self._retry_adjusted = QPushButton("Retry with adjustments…")
+        self._retry_adjusted = QPushButton("Adjust…")
+        self._retry_adjusted.setAccessibleName("Retry with adjustments")
+        self._retry_adjusted.setToolTip(
+            "Retry OCR with image preprocessing adjustments"
+        )
         self._retry_adjusted.clicked.connect(self.retry_with_adjustments)
         self._model_selector = QComboBox()
         self._model_selector.setAccessibleName("OCR model")
-        self._model_selector.setMinimumWidth(200)
+        self._model_selector.setMinimumWidth(180)
         self._model_selector.currentIndexChanged.connect(self._model_selected)
         self._manage_models = QPushButton("Models…")
+        self._manage_models.setToolTip("Install or remove optional OCR models")
         self._manage_models.clicked.connect(self.open_model_manager)
         self._theme_selector = QComboBox()
         self._theme_selector.setAccessibleName("Appearance theme")
+        self._theme_selector.setToolTip("Appearance mode")
         for label, mode in (("System", "system"), ("Light", "light"), ("Dark", "dark")):
             self._theme_selector.addItem(label, mode)
         theme_index = max(0, self._theme_selector.findData(self._settings.theme))
         self._theme_selector.setCurrentIndex(theme_index)
         self._theme_selector.currentIndexChanged.connect(self._theme_selected)
         self._about_button = QPushButton("About")
+        self._about_button.setToolTip("About MathClip and updates")
         self._about_button.clicked.connect(self.open_about)
         self._reset = QPushButton("Reset to OCR")
         self._reset.clicked.connect(lambda: self._editor.setPlainText(self._raw))
         self._copy = QPushButton("Copy LaTeX")
+        self._copy.setObjectName("primaryButton")
         self._copy.clicked.connect(self._copy_latex)
         self._copy_unicode_button = QPushButton("Copy Unicode")
         self._copy_unicode_button.clicked.connect(self._copy_unicode)
@@ -448,11 +459,14 @@ class ReviewWindow(QMainWindow):
         self._editor.textChanged.connect(self._edit_changed)
 
         header = QHBoxLayout()
+        header.setSpacing(6)
         header.addWidget(self._capture)
         header.addWidget(self._retry)
         header.addWidget(self._retry_adjusted)
+        header.addWidget(self._toolbar_separator())
         header.addWidget(self._model_selector)
         header.addWidget(self._manage_models)
+        header.addWidget(self._toolbar_separator())
         header.addWidget(self._theme_selector)
         header.addWidget(self._about_button)
         header.addStretch()
@@ -536,6 +550,13 @@ class ReviewWindow(QMainWindow):
                 "Saved OCR model was unavailable; switched to Pix2Text MFR 1.5."
             )
         self._sync_controls()
+
+    @staticmethod
+    def _toolbar_separator() -> QFrame:
+        sep = QFrame()
+        sep.setObjectName("toolbarSeparator")
+        sep.setFixedSize(1, 20)
+        return sep
 
     @staticmethod
     def _panel(title, widget, action=None, *, header_height=32, zoom_target=None):

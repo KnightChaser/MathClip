@@ -54,6 +54,24 @@ QPushButton:disabled {
     background-color: #f1f5f9;
     color: #94a3b8;
 }
+QPushButton#primaryButton {
+    background-color: #0284c7;
+    color: #ffffff;
+    border: 1px solid #0369a1;
+    font-weight: 600;
+}
+QPushButton#primaryButton:hover {
+    background-color: #0369a1;
+}
+QPushButton#primaryButton:disabled {
+    background-color: #cbd5e1;
+    color: #64748b;
+    border-color: #cbd5e1;
+}
+QFrame#toolbarSeparator {
+    background-color: #cbd5e1;
+    max-width: 1px;
+}
 QFrame[frameShape="6"] {
     border: 1px solid #e2e8f0;
     border-radius: 6px;
@@ -121,6 +139,24 @@ QPushButton:disabled {
     background-color: #111827;
     color: #6b7280;
     border-color: #1f2937;
+}
+QPushButton#primaryButton {
+    background-color: #0ea5e9;
+    color: #0f172a;
+    border: 1px solid #38bdf8;
+    font-weight: 600;
+}
+QPushButton#primaryButton:hover {
+    background-color: #38bdf8;
+}
+QPushButton#primaryButton:disabled {
+    background-color: #1e293b;
+    color: #64748b;
+    border-color: #1e293b;
+}
+QFrame#toolbarSeparator {
+    background-color: #374151;
+    max-width: 1px;
 }
 QFrame[frameShape="6"] {
     border: 1px solid #374151;
