@@ -84,19 +84,64 @@ window.formulaSize = () => {
   clone.remove();
   return [bounds.width, bounds.height];
 };
-window.applyFitScale = () => {
+window.zoomState = { mode: "fit", scale: 1.0, panX: 0, panY: 0 };
+window.applyTransform = () => {
   const stage = document.getElementById("stage");
   const formula = document.getElementById("formula");
   const size = window.formulaSize();
   if (!size || size[0] <= 0 || size[1] <= 0) {
     formula.style.transform = "";
+    stage.style.cursor = "default";
+    return 100;
+  }
+  const scaledW = size[0] * window.zoomState.scale;
+  const scaledH = size[1] * window.zoomState.scale;
+  const maxPanX = Math.max(0, (scaledW - stage.clientWidth + 32) / 2);
+  const maxPanY = Math.max(0, (scaledH - stage.clientHeight + 32) / 2);
+  window.zoomState.panX = Math.max(-maxPanX, Math.min(maxPanX, window.zoomState.panX));
+  window.zoomState.panY = Math.max(-maxPanY, Math.min(maxPanY, window.zoomState.panY));
+  formula.style.transform =
+    `translate(${window.zoomState.panX}px, ${window.zoomState.panY}px) ` +
+    `scale(${window.zoomState.scale})`;
+  const pannable = maxPanX > 1 || maxPanY > 1;
+  stage.style.cursor = pannable ? "grab" : "default";
+  return Math.round(window.zoomState.scale * 100);
+};
+window.applyFitScale = () => {
+  const stage = document.getElementById("stage");
+  const size = window.formulaSize();
+  if (!size || size[0] <= 0 || size[1] <= 0) {
+    window.zoomState.scale = 1.0;
+    window.zoomState.panX = 0;
+    window.zoomState.panY = 0;
+    window.applyTransform();
     return 1.0;
   }
-  const availW = Math.max(1, stage.clientWidth - 32);
-  const availH = Math.max(1, stage.clientHeight - 32);
-  const scale = Math.max(0.05, Math.min(availW / size[0], availH / size[1], 1.0));
-  formula.style.transform = scale < 0.999 ? `scale(${scale})` : "";
-  return scale;
+  if (window.zoomState.mode === "fit") {
+    const availW = Math.max(1, stage.clientWidth - 32);
+    const availH = Math.max(1, stage.clientHeight - 32);
+    window.zoomState.scale = Math.max(
+      0.05, Math.min(availW / size[0], availH / size[1], 1.0)
+    );
+    window.zoomState.panX = 0;
+    window.zoomState.panY = 0;
+  }
+  window.applyTransform();
+  return window.zoomState.scale;
+};
+window.setZoomMode = (mode, scale) => {
+  window.zoomState.mode = mode === "manual" ? "manual" : "fit";
+  if (window.zoomState.mode === "manual") {
+    window.zoomState.scale = Math.max(0.25, Math.min(4.0, scale || 1.0));
+  }
+  return window.applyFitScale(), window.applyTransform();
+};
+window.zoomBy = (factor) => {
+  window.zoomState.mode = "manual";
+  window.zoomState.scale = Math.max(
+    0.25, Math.min(4.0, window.zoomState.scale * factor)
+  );
+  return window.applyTransform();
 };
 window.renderFormula = (latex) => {
   const target = document.getElementById("formula");
@@ -122,6 +167,9 @@ window.renderFormula = (latex) => {
 (() => {
   const stage = document.getElementById("stage");
   let rafId = 0;
+  let dragging = false;
+  let lastX = 0;
+  let lastY = 0;
   if (typeof ResizeObserver !== "undefined") {
     new ResizeObserver(() => {
       if (rafId) cancelAnimationFrame(rafId);
@@ -131,6 +179,30 @@ window.renderFormula = (latex) => {
       });
     }).observe(stage);
   }
+  stage.addEventListener("wheel", (event) => {
+    event.preventDefault();
+    window.zoomBy(event.deltaY < 0 ? 1.15 : 1 / 1.15);
+  }, { passive: false });
+  stage.addEventListener("mousedown", (event) => {
+    if (event.button !== 0) return;
+    dragging = true;
+    lastX = event.clientX;
+    lastY = event.clientY;
+    stage.style.cursor = "grabbing";
+  });
+  window.addEventListener("mousemove", (event) => {
+    if (!dragging) return;
+    window.zoomState.panX += event.clientX - lastX;
+    window.zoomState.panY += event.clientY - lastY;
+    lastX = event.clientX;
+    lastY = event.clientY;
+    window.applyTransform();
+  });
+  window.addEventListener("mouseup", () => {
+    if (!dragging) return;
+    dragging = false;
+    window.applyTransform();
+  });
 })();
 </script>
 """.replace("PRINT_MARGIN", str(_PAPER_MARGIN))
@@ -146,6 +218,7 @@ class FormulaPreview(QWebEngineView):
     error_changed = Signal(str)
     image_available = Signal(bool)
     image_ready = Signal(QImage, str)
+    zoom_changed = Signal(int)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -176,6 +249,22 @@ class FormulaPreview(QWebEngineView):
         self._dark = bool(dark)
         if self._ready:
             self.page().runJavaScript(f"window.setTheme({json.dumps(self._dark)})")
+
+    def zoom_in(self):
+        if self._ready:
+            self.page().runJavaScript("window.zoomBy(1.15)", self._emit_zoom)
+
+    def zoom_out(self):
+        if self._ready:
+            self.page().runJavaScript("window.zoomBy(1 / 1.15)", self._emit_zoom)
+
+    def reset_fit(self):
+        if self._ready:
+            self.page().runJavaScript("window.setZoomMode('fit')", self._emit_zoom)
+
+    def _emit_zoom(self, pct):
+        if isinstance(pct, (int, float)):
+            self.zoom_changed.emit(int(round(pct)))
 
     def _loaded(self, ok):
         self._ready = ok

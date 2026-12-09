@@ -6,12 +6,21 @@ from ctypes import wintypes
 from pathlib import Path
 
 from PIL.ImageQt import ImageQt
-from PySide6.QtCore import QAbstractNativeEventFilter, Qt, QTimer, QUrl
+from PySide6.QtCore import (
+    QAbstractNativeEventFilter,
+    QPointF,
+    QRectF,
+    Qt,
+    QTimer,
+    QUrl,
+    Signal,
+)
 from PySide6.QtGui import (
     QDesktopServices,
     QFontDatabase,
     QFontInfo,
     QIcon,
+    QPainter,
     QPixmap,
 )
 from PySide6.QtWidgets import (
@@ -72,32 +81,141 @@ class CaptureHotkey(QAbstractNativeEventFilter):
         return False, 0
 
 
-class _OriginalView(QLabel):
+class _OriginalView(QWidget):
+    zoom_changed = Signal(int)
+
     def __init__(self):
-        super().__init__("The selected image will appear here.")
+        super().__init__()
         self.setObjectName("originalView")
         self.setAccessibleName("Original formula image")
-        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.setMinimumSize(220, 150)
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self._original = QPixmap()
+        self._fit_mode = True
+        self._scale = 1.0
+        self._pan = QPointF(0.0, 0.0)
+        self._drag_start = None
 
     def set_image(self, image):
         self._original = QPixmap.fromImage(ImageQt(image))
-        self._scale()
+        self.reset_fit()
+
+    def reset_fit(self):
+        self._fit_mode = True
+        self._pan = QPointF(0.0, 0.0)
+        self._scale = self._fit_scale()
+        self._update_cursor()
+        self.zoom_changed.emit(round(self._scale * 100))
+        self.update()
+
+    def zoom_in(self):
+        self._set_manual_scale(self._current_scale() * 1.15)
+
+    def zoom_out(self):
+        self._set_manual_scale(self._current_scale() / 1.15)
+
+    def _fit_scale(self) -> float:
+        if self._original.isNull() or self.width() <= 0 or self.height() <= 0:
+            return 1.0
+        return min(
+            self.width() / max(1, self._original.width()),
+            self.height() / max(1, self._original.height()),
+            1.0,
+        )
+
+    def _current_scale(self) -> float:
+        return self._fit_scale() if self._fit_mode else self._scale
+
+    def _set_manual_scale(self, new_scale: float) -> None:
+        if self._original.isNull():
+            return
+        self._fit_mode = False
+        self._scale = max(0.25, min(4.0, new_scale))
+        self._clamp_pan()
+        self._update_cursor()
+        self.zoom_changed.emit(round(self._scale * 100))
+        self.update()
+
+    def _clamp_pan(self) -> None:
+        if self._original.isNull():
+            self._pan = QPointF(0.0, 0.0)
+            return
+        scale = self._current_scale()
+        max_x = max(0.0, (self._original.width() * scale - self.width()) / 2.0)
+        max_y = max(0.0, (self._original.height() * scale - self.height()) / 2.0)
+        self._pan.setX(max(-max_x, min(max_x, self._pan.x())))
+        self._pan.setY(max(-max_y, min(max_y, self._pan.y())))
+
+    def _update_cursor(self) -> None:
+        if self._original.isNull():
+            self.unsetCursor()
+            return
+        scale = self._current_scale()
+        pannable = (
+            self._original.width() * scale > self.width() + 1
+            or self._original.height() * scale > self.height() + 1
+        )
+        if pannable:
+            self.setCursor(Qt.CursorShape.OpenHandCursor)
+        else:
+            self.unsetCursor()
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
-        self._scale()
+        if self._fit_mode:
+            self._scale = self._fit_scale()
+            self.zoom_changed.emit(round(self._scale * 100))
+        else:
+            self._clamp_pan()
+        self._update_cursor()
+        self.update()
 
-    def _scale(self):
-        if not self._original.isNull():
-            self.setPixmap(
-                self._original.scaled(
-                    self.size(),
-                    Qt.AspectRatioMode.KeepAspectRatio,
-                    Qt.TransformationMode.SmoothTransformation,
-                )
+    def wheelEvent(self, event):
+        if self._original.isNull():
+            return
+        factor = 1.15 if event.angleDelta().y() > 0 else 1 / 1.15
+        self._set_manual_scale(self._current_scale() * factor)
+        event.accept()
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton and not self._original.isNull():
+            self._drag_start = event.position()
+            self.setCursor(Qt.CursorShape.ClosedHandCursor)
+            event.accept()
+
+    def mouseMoveEvent(self, event):
+        if self._drag_start is not None:
+            delta = event.position() - self._drag_start
+            self._drag_start = event.position()
+            self._pan += delta
+            self._clamp_pan()
+            self.update()
+            event.accept()
+
+    def mouseReleaseEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton and self._drag_start is not None:
+            self._drag_start = None
+            self._update_cursor()
+            event.accept()
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        painter = QPainter(self)
+        if self._original.isNull():
+            painter.drawText(
+                self.rect(),
+                Qt.AlignmentFlag.AlignCenter,
+                "The selected image will appear here.",
             )
+            return
+        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
+        scale = self._current_scale()
+        w = self._original.width() * scale
+        h = self._original.height() * scale
+        x = (self.width() - w) / 2.0 + self._pan.x()
+        y = (self.height() - h) / 2.0 + self._pan.y()
+        painter.drawPixmap(
+            QRectF(x, y, w, h), self._original, QRectF(self._original.rect())
+        )
 
 
 class _AdjustmentsDialog(QDialog):
@@ -345,9 +463,16 @@ class ReviewWindow(QMainWindow):
         previews = QSplitter(Qt.Orientation.Horizontal)
         previews.setChildrenCollapsible(False)
         previews.setHandleWidth(8)
-        previews.addWidget(self._panel("Original capture", self._original))
         previews.addWidget(
-            self._panel("Rendered preview", self._preview, self._copy_image)
+            self._panel("Original capture", self._original, zoom_target=self._original)
+        )
+        previews.addWidget(
+            self._panel(
+                "Rendered preview",
+                self._preview,
+                self._copy_image,
+                zoom_target=self._preview,
+            )
         )
         previews.setStretchFactor(0, 1)
         previews.setStretchFactor(1, 1)
@@ -392,7 +517,7 @@ class ReviewWindow(QMainWindow):
         self._sync_controls()
 
     @staticmethod
-    def _panel(title, widget, action=None, *, header_height=32):
+    def _panel(title, widget, action=None, *, header_height=32, zoom_target=None):
         panel = QWidget()
         layout = QVBoxLayout(panel)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -402,13 +527,33 @@ class ReviewWindow(QMainWindow):
         header_box.setFixedHeight(header_height)
         header = QHBoxLayout(header_box)
         header.setContentsMargins(0, 0, 0, 0)
-        header.setSpacing(8)
+        header.setSpacing(6)
         title_label = QLabel(title, header_box)
         title_label.setAlignment(
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
         )
         header.addWidget(title_label)
         header.addStretch()
+        if zoom_target is not None:
+            zoom_out = QPushButton("-", header_box)
+            zoom_out.setFixedWidth(26)
+            zoom_out.setToolTip("Zoom out")
+            zoom_out.clicked.connect(zoom_target.zoom_out)
+            zoom_label = QLabel("100%", header_box)
+            zoom_label.setMinimumWidth(38)
+            zoom_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            zoom_in = QPushButton("+", header_box)
+            zoom_in.setFixedWidth(26)
+            zoom_in.setToolTip("Zoom in")
+            zoom_in.clicked.connect(zoom_target.zoom_in)
+            fit_btn = QPushButton("Fit", header_box)
+            fit_btn.setToolTip("Fit to view")
+            fit_btn.clicked.connect(zoom_target.reset_fit)
+            zoom_target.zoom_changed.connect(
+                lambda pct, lbl=zoom_label: lbl.setText(f"{pct}%")
+            )
+            for ctrl in (zoom_out, zoom_label, zoom_in, fit_btn):
+                header.addWidget(ctrl, 0, Qt.AlignmentFlag.AlignVCenter)
         if action is not None:
             header.addWidget(action, 0, Qt.AlignmentFlag.AlignVCenter)
 
@@ -451,6 +596,7 @@ class ReviewWindow(QMainWindow):
         self._captured_image = image.copy()
         self._last_preprocessing = PreprocessingOptions()
         self._original.set_image(self._captured_image)
+        self._preview.reset_fit()
         self._raw = ""
         self._editor.clear()
         self.open_review()
