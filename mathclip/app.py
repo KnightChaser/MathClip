@@ -434,8 +434,10 @@ class ReviewWindow(QMainWindow):
         self._preview = FormulaPreview()
         self._preview.setMinimumSize(0, 0)
         self._preview_note = QLabel()
+        self._preview_note.setObjectName("secondaryText")
         self._preview_note.setWordWrap(True)
-        self._preview.error_changed.connect(self._preview_note.setText)
+        self._preview_note.setVisible(False)
+        self._preview.error_changed.connect(self._set_preview_note)
         self._preview.image_available.connect(self._image_available_changed)
         self._preview.image_ready.connect(self._receive_rendered_image)
         self._status = QLabel("Choose Capture area to select a formula.")
@@ -480,18 +482,34 @@ class ReviewWindow(QMainWindow):
         previews.setStretchFactor(1, 1)
         previews.setSizes([450, 450])
 
-        body = QWidget()
-        layout = QVBoxLayout(body)
-        layout.setContentsMargins(20, 16, 20, 16)
-        layout.setSpacing(10)
-        layout.addLayout(header)
-        layout.addWidget(previews, 3)
-        layout.addWidget(self._preview_note)
         editor_label = QLabel("&LaTeX source")
         editor_label.setObjectName("sectionHeading")
         editor_label.setBuddy(self._editor)
-        layout.addWidget(editor_label)
-        layout.addWidget(self._editor, 2)
+
+        editor_panel = QWidget()
+        editor_panel.setMinimumHeight(110)
+        editor_layout = QVBoxLayout(editor_panel)
+        editor_layout.setContentsMargins(0, 4, 0, 0)
+        editor_layout.setSpacing(6)
+        editor_layout.addWidget(editor_label)
+        editor_layout.addWidget(self._editor, 1)
+
+        main_split = QSplitter(Qt.Orientation.Vertical)
+        main_split.setChildrenCollapsible(False)
+        main_split.setHandleWidth(8)
+        main_split.addWidget(previews)
+        main_split.addWidget(editor_panel)
+        main_split.setStretchFactor(0, 3)
+        main_split.setStretchFactor(1, 2)
+        main_split.setSizes([320, 180])
+
+        body = QWidget()
+        layout = QVBoxLayout(body)
+        layout.setContentsMargins(14, 12, 14, 12)
+        layout.setSpacing(8)
+        layout.addLayout(header)
+        layout.addWidget(main_split, 1)
+        layout.addWidget(self._preview_note)
         layout.addLayout(actions)
         layout.addWidget(self._status)
         self.setCentralWidget(body)
@@ -843,6 +861,10 @@ class ReviewWindow(QMainWindow):
         for button in self._text_copy_buttons:
             button.setEnabled(available and has_source)
         self._copy_image.setEnabled(available and self._preview_available)
+
+    def _set_preview_note(self, text: str) -> None:
+        self._preview_note.setText(text)
+        self._preview_note.setVisible(bool(text))
 
     def _image_available_changed(self, available):
         self._preview_available = available

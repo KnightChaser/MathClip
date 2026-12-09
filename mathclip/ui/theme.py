@@ -62,6 +62,7 @@ QFrame[frameShape="6"] {
 QSplitter::handle {
     background-color: #e2e8f0;
     width: 4px;
+    height: 4px;
 }
 """
 
@@ -129,6 +130,7 @@ QFrame[frameShape="6"] {
 QSplitter::handle {
     background-color: #374151;
     width: 4px;
+    height: 4px;
 }
 """
 
