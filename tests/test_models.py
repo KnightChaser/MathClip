@@ -54,7 +54,7 @@ class _FakeResponse(io.BytesIO):
 class ModelCatalogAndStoreTests(unittest.TestCase):
     def test_bundled_catalog_loads_and_verifies_local_vendor(self):
         entries = load_catalog()
-        self.assertEqual(len(entries), 1)
+        self.assertGreaterEqual(len(entries), 1)
         bundled = entries[0]
         self.assertTrue(bundled.bundled)
         self.assertEqual(bundled.model_id, "pix2text-mfr-1.5")

@@ -37,5 +37,32 @@
         "sha256": "4ffbeb2143e6a38324bb6111b7a8109530d38a076a8439aa5777535f0a32758a"
       }
     ]
+  },
+  {
+    "model_id": "pp-formulanet-plus-m",
+    "display_name": "PP-FormulaNet_plus-M",
+    "description": "Optional downloadable mathematical formula recognition model (ONNX export from MinerU-4_models_onnx).",
+    "engine": "pp-formulanet",
+    "bundled": false,
+    "repository": "https://huggingface.co/opendatalab/MinerU-4_models_onnx",
+    "revision": "de70e917d417d8bdee7b985f9431d52b35efcd23",
+    "license": "Apache-2.0",
+    "runtime": "onnxruntime",
+    "device": "cpu",
+    "total_size": 593507861,
+    "files": [
+      {
+        "filename": "PP-FormulaNet_plus-M.onnx",
+        "url": "https://huggingface.co/opendatalab/MinerU-4_models_onnx/resolve/de70e917d417d8bdee7b985f9431d52b35efcd23/MFR/pp_formulanet_plus_m/PP-FormulaNet_plus-M.onnx",
+        "size": 591263297,
+        "sha256": "20a32595c2b30282dcd069e6295e9fad96115697beb66acb9b681b814006d193"
+      },
+      {
+        "filename": "PP-FormulaNet_plus-M_inference.yml",
+        "url": "https://huggingface.co/opendatalab/MinerU-4_models_onnx/resolve/de70e917d417d8bdee7b985f9431d52b35efcd23/MFR/pp_formulanet_plus_m/PP-FormulaNet_plus-M_inference.yml",
+        "size": 2244564,
+        "sha256": "87b5f3d7f2b2fe553627d77b37f496608ca150ebd0ef62d362591edca47b5538"
+      }
+    ]
   }
 ]

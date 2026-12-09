@@ -4,6 +4,7 @@ from .base import OCREngine, OCRRequest, OCRResult, vendor_path
 from .manager import EngineManager
 from .pix2text import DEFAULT_MODEL_ID, Pix2TextEngine
 from .pix2text_cached import Pix2TextCachedEngine
+from .pp_formulanet import PP_FORMULANET_MODEL_ID, PPFormulaNetEngine
 from .preprocessing import PreprocessingOptions, preprocess_image
 from .registry import EngineRegistry, create_default_registry
 from .worker import OCRWorker
@@ -16,6 +17,8 @@ __all__ = [
     "OCRRequest",
     "OCRResult",
     "OCRWorker",
+    "PPFormulaNetEngine",
+    "PP_FORMULANET_MODEL_ID",
     "Pix2TextCachedEngine",
     "Pix2TextEngine",
     "PreprocessingOptions",

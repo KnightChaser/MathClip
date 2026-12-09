@@ -47,6 +47,9 @@ the application with compatible replacement libraries.
 - [Pix2Text MFR 1.5 (KV-Cached)](https://huggingface.co/strangelab/pix2text-mfr-1.5-onnx-cache)
   (derived from [breezedeus/pix2text-mfr-1.5](https://huggingface.co/breezedeus/pix2text-mfr-1.5))
   model and tokenizer are marked MIT. The pinned artifacts are in `vendor-lock.json`.
+- Optional downloadable model: [PP-FormulaNet_plus-M](https://huggingface.co/PaddlePaddle/PP-FormulaNet_plus-M)
+  (ONNX distribution via [opendatalab/MinerU-4_models_onnx](https://huggingface.co/opendatalab/MinerU-4_models_onnx)),
+  licensed under Apache-2.0 and downloaded only upon explicit user request.
 - [KaTeX 0.16.28](https://github.com/KaTeX/KaTeX/tree/v0.16.28) supplies the
   bundled scripts, styles, and fonts under its upstream license.
 - [ONNX Runtime](https://github.com/microsoft/onnxruntime),
