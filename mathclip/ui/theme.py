@@ -39,6 +39,14 @@ QPlainTextEdit, QTextBrowser, QComboBox {
 QPlainTextEdit:focus, QComboBox:focus {
     border-color: #2563eb;
 }
+QPlainTextEdit#latexEditor {
+    padding: 8px 10px;
+    selection-background-color: #0284c7;
+    selection-color: #ffffff;
+}
+QPlainTextEdit#latexEditor:focus {
+    border: 1.5px solid #0284c7;
+}
 QPushButton {
     background-color: #ffffff;
     color: #0f172a;
@@ -118,6 +126,14 @@ QPlainTextEdit, QTextBrowser, QComboBox {
 }
 QPlainTextEdit:focus, QComboBox:focus {
     border-color: #60a5fa;
+}
+QPlainTextEdit#latexEditor {
+    padding: 8px 10px;
+    selection-background-color: #0ea5e9;
+    selection-color: #0f172a;
+}
+QPlainTextEdit#latexEditor:focus {
+    border: 1.5px solid #38bdf8;
 }
 QComboBox QAbstractItemView {
     background-color: #1f2937;

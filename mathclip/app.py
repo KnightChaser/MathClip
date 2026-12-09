@@ -18,7 +18,6 @@ from PySide6.QtCore import (
 from PySide6.QtGui import (
     QDesktopServices,
     QFontDatabase,
-    QFontInfo,
     QIcon,
     QPainter,
     QPixmap,
@@ -431,14 +430,19 @@ class ReviewWindow(QMainWindow):
         self._copy_image.setEnabled(False)
         self._copy_image.clicked.connect(self._copy_rendered_image)
         self._editor = QPlainTextEdit()
+        self._editor.setObjectName("latexEditor")
         self._editor.setAccessibleName("LaTeX source")
+        self._editor.setLineWrapMode(QPlainTextEdit.LineWrapMode.WidgetWidth)
         self._editor.setPlaceholderText(
             "Capture a formula to transcribe it, or type LaTeX."
         )
         font = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)
-        size = QFontInfo(font).pixelSize()
-        font.setFamily("Consolas")
-        font.setPixelSize(size + 2)
+        available_families = set(QFontDatabase.families())
+        for family in ("Cascadia Mono", "Consolas"):
+            if family in available_families:
+                font.setFamily(family)
+                break
+        font.setPointSizeF(10.5)
         self._editor.setFont(font)
         self._original = _OriginalView()
         self._original.setMinimumSize(0, 0)
