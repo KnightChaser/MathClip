@@ -50,6 +50,8 @@ the application with compatible replacement libraries.
 - Optional downloadable model: [PP-FormulaNet_plus-M](https://huggingface.co/PaddlePaddle/PP-FormulaNet_plus-M)
   (ONNX distribution via [opendatalab/MinerU-4_models_onnx](https://huggingface.co/opendatalab/MinerU-4_models_onnx)),
   licensed under Apache-2.0 and downloaded only upon explicit user request.
+- Optional downloadable model: [RapidLaTeXOCR](https://github.com/RapidAI/RapidLaTeXOCR),
+  licensed under MIT and downloaded only upon explicit user request.
 - [KaTeX 0.16.28](https://github.com/KaTeX/KaTeX/tree/v0.16.28) supplies the
   bundled scripts, styles, and fonts under its upstream license.
 - [ONNX Runtime](https://github.com/microsoft/onnxruntime),
