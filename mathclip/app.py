@@ -6,7 +6,7 @@ from ctypes import wintypes
 from pathlib import Path
 
 from PIL.ImageQt import ImageQt
-from PySide6.QtCore import QAbstractNativeEventFilter, Qt, QThread, QTimer, Signal
+from PySide6.QtCore import QAbstractNativeEventFilter, Qt, QTimer
 from PySide6.QtGui import QFontDatabase, QFontInfo, QIcon, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
@@ -28,9 +28,16 @@ from PySide6.QtWidgets import (
 )
 
 from .capture import DesktopSelection, enable_per_monitor_dpi
-from .ocr import Pix2TextEngine
+from .ocr import (
+    DEFAULT_MODEL_ID,
+    EngineManager,
+    OCRRequest,
+    OCRWorker,
+    PreprocessingOptions,
+    create_default_registry,
+    preprocess_image,
+)
 from .outputs import UnicodeFidelity, to_markdown, to_unicode
-from .preprocessing import PreprocessingOptions, preprocess_image
 from .preview import FormulaPreview
 
 _USER32 = ctypes.windll.user32
@@ -50,28 +57,6 @@ class CaptureHotkey(QAbstractNativeEventFilter):
                 QTimer.singleShot(0, self.capture)
                 return True, 0
         return False, 0
-
-
-class _OCRThread(QThread):
-    recognized = Signal(int, str)
-    failed = Signal(int, str)
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.request_id = 0
-        self.image = None
-        self._engine = None
-
-    def run(self):
-        request_id = self.request_id
-        try:
-            if self._engine is None:
-                self._engine = Pix2TextEngine()
-            self.recognized.emit(request_id, self._engine.recognize(self.image))
-        except Exception as error:
-            self.failed.emit(request_id, f"OCR failed. {error}")
-        finally:
-            self.image = None
 
 
 class _OriginalView(QLabel):
@@ -235,6 +220,7 @@ class ReviewWindow(QMainWindow):
         self._was_visible = False
         self._captured_image = None
         self._ocr_request_id = 0
+        self._active_model_id = DEFAULT_MODEL_ID
         self._last_preprocessing = PreprocessingOptions()
         self._raw = ""
         self._preview_available = False
@@ -246,7 +232,8 @@ class ReviewWindow(QMainWindow):
         self._selector = DesktopSelection(self)
         self._selector.selected.connect(self._handle_capture)
         self._selector.cancelled.connect(self._capture_cancelled)
-        self._ocr = _OCRThread(self)
+        self._engine_manager = EngineManager(create_default_registry())
+        self._ocr = OCRWorker(self._engine_manager, self)
         self._ocr.recognized.connect(self._recognized)
         self._ocr.failed.connect(self._failed)
         self._ocr.finished.connect(self._sync_controls)
@@ -396,23 +383,38 @@ class ReviewWindow(QMainWindow):
         self.open_review()
         self._start_ocr(self._captured_image.copy(), is_retry=False)
 
-    def _start_ocr(self, image, *, is_retry: bool):
+    def _start_ocr(
+        self,
+        image,
+        *,
+        is_retry: bool,
+        preprocessing: PreprocessingOptions | None = None,
+    ):
         self._ocr_request_id += 1
         self._status.setText(
             "Retrying OCR locally…" if is_retry else "Reading the capture locally…"
         )
-        self._ocr.request_id = self._ocr_request_id
-        self._ocr.image = image
-        self._ocr.start()
+        request = OCRRequest(
+            request_id=self._ocr_request_id,
+            model_id=self._active_model_id,
+            image=image,
+            preprocessing=preprocessing or PreprocessingOptions(),
+        )
+        if not self._ocr.submit(request):
+            self._status.setText("Wait for the current OCR operation to finish.")
+            return
         self._sync_controls()
 
-    def _recognized(self, request_id, latex):
-        if request_id != self._ocr_request_id:
+    def _recognized(self, result):
+        if result.request_id != self._ocr_request_id:
             return
-        self._raw = latex
-        self._editor.setPlainText(latex)
+        self._raw = result.latex
+        self._editor.setPlainText(result.latex)
         self._editor.setFocus()
-        self._status.setText("Review the transcription, then choose a copy format.")
+        self._status.setText(
+            f"Review the transcription ({result.elapsed_seconds:.2f}s), "
+            "then choose a copy format."
+        )
 
     def _failed(self, request_id, message):
         if request_id != self._ocr_request_id:
@@ -463,8 +465,11 @@ class ReviewWindow(QMainWindow):
         if not self._confirm_replace_edits():
             return
         self._last_preprocessing = dialog.options()
-        processed = preprocess_image(self._captured_image, self._last_preprocessing)
-        self._start_ocr(processed, is_retry=True)
+        self._start_ocr(
+            self._captured_image.copy(),
+            is_retry=True,
+            preprocessing=self._last_preprocessing,
+        )
 
     def _sync_controls(self):
         busy = self._ocr.isRunning()
@@ -608,6 +613,7 @@ class ReviewWindow(QMainWindow):
             self.open_review()
             self._status.setText("Wait for the current OCR operation before exiting.")
             return
+        self._ocr.shutdown()
         self._app.quit()
 
     def closeEvent(self, event):

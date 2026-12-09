@@ -3,17 +3,18 @@
 import json
 from pathlib import Path
 
-from .latex import normalize_ocr_text
+from ..latex import normalize_ocr_text
+from .base import vendor_path
 
-
-def vendor_path(*parts):
-    return Path(__file__).resolve().parent.parent.joinpath("vendor", *parts)
+DEFAULT_MODEL_ID = "pix2text-mfr-1.5"
 
 
 class Pix2TextEngine:
     """Load once per process and run sequentially on the OCR worker."""
 
-    def __init__(self, model_dir=None):
+    model_id = DEFAULT_MODEL_ID
+
+    def __init__(self, model_dir: Path | None = None):
         import onnxruntime as ort
         from tokenizers import Tokenizer
 
@@ -38,9 +39,12 @@ class Pix2TextEngine:
         self._end = generation["eos_token_id"]
         self._limit = 256
 
-    def recognize(self, image):
+    def recognize(self, image) -> str:
         import numpy as np
         from PIL import Image
+
+        if self._encoder is None or self._decoder is None or self._tokenizer is None:
+            raise RuntimeError("Pix2TextEngine has been closed.")
 
         resized = image.convert("RGB").resize((384, 384), Image.Resampling.BICUBIC)
         pixels = np.asarray(resized, dtype=np.float32).transpose(2, 0, 1)[None]
@@ -62,3 +66,8 @@ class Pix2TextEngine:
                 raise ValueError("The model returned an empty formula.")
             tokens.append(token)
         raise ValueError("The formula exceeded the transcription length limit.")
+
+    def close(self) -> None:
+        self._encoder = None
+        self._decoder = None
+        self._tokenizer = None

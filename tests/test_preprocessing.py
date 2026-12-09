@@ -2,7 +2,7 @@ import unittest
 
 from PIL import Image, ImageDraw
 
-from mathclip.preprocessing import PreprocessingOptions, preprocess_image
+from mathclip.ocr.preprocessing import PreprocessingOptions, preprocess_image
 
 
 class PreprocessingTests(unittest.TestCase):

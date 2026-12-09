@@ -1,0 +1,23 @@
+"""OCR engine abstraction, worker, and preprocessing package."""
+
+from .base import OCREngine, OCRRequest, OCRResult, vendor_path
+from .manager import EngineManager
+from .pix2text import DEFAULT_MODEL_ID, Pix2TextEngine
+from .preprocessing import PreprocessingOptions, preprocess_image
+from .registry import EngineRegistry, create_default_registry
+from .worker import OCRWorker
+
+__all__ = [
+    "DEFAULT_MODEL_ID",
+    "EngineManager",
+    "EngineRegistry",
+    "OCREngine",
+    "OCRRequest",
+    "OCRResult",
+    "OCRWorker",
+    "Pix2TextEngine",
+    "PreprocessingOptions",
+    "create_default_registry",
+    "preprocess_image",
+    "vendor_path",
+]
