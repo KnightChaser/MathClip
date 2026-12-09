@@ -9,6 +9,15 @@ QMainWindow, QDialog, QWidget {
     background-color: #f8fafc;
     color: #0f172a;
 }
+QLabel#sectionHeading {
+    font-size: 11pt;
+    font-weight: 600;
+    color: #0f172a;
+}
+QLabel#secondaryText {
+    font-size: 9pt;
+    color: #475569;
+}
 QLabel#originalView {
     background-color: #f1f5f9;
     color: #334155;
@@ -60,6 +69,15 @@ _DARK_QSS = """
 QMainWindow, QDialog, QWidget {
     background-color: #111827;
     color: #e5e7eb;
+}
+QLabel#sectionHeading {
+    font-size: 11pt;
+    font-weight: 600;
+    color: #f8fafc;
+}
+QLabel#secondaryText {
+    font-size: 9pt;
+    color: #94a3b8;
 }
 QLabel#originalView {
     background-color: #1f2937;

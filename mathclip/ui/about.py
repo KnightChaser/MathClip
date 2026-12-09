@@ -44,8 +44,10 @@ class AboutDialog(QDialog):
         icon_label = QLabel(self)
         icon_label.setPixmap(QIcon(str(icon_path)).pixmap(48, 48))
 
-        title = QLabel(f"<b>{APP_NAME}</b>  ·  Version {APP_VERSION}", self)
+        title = QLabel(f"{APP_NAME}  ·  Version {APP_VERSION}", self)
+        title.setObjectName("sectionHeading")
         developer = QLabel(f"Developer: {APP_DEVELOPER}", self)
+        developer.setObjectName("secondaryText")
         description = QLabel(APP_DESCRIPTION, self)
         description.setWordWrap(True)
 
@@ -67,6 +69,7 @@ class AboutDialog(QDialog):
         links.setOpenExternalLinks(True)
 
         notices_label = QLabel("Third-party notices", self)
+        notices_label.setObjectName("sectionHeading")
         notices = QTextBrowser(self)
         notices.setOpenExternalLinks(True)
         notices.setMarkdown(load_third_party_notices())

@@ -65,6 +65,7 @@ class ModelManagerDialog(QDialog):
         self._progress = QProgressBar(self)
         self._progress.setVisible(False)
         self._status = QLabel("Manage local and optional OCR models.", self)
+        self._status.setObjectName("secondaryText")
         self._status.setWordWrap(True)
 
         close_button = QPushButton("Close", self)
@@ -86,7 +87,8 @@ class ModelManagerDialog(QDialog):
         layout = QVBoxLayout(card)
 
         header = QHBoxLayout()
-        title = QLabel(f"<b>{entry.display_name}</b>", card)
+        title = QLabel(entry.display_name, card)
+        title.setObjectName("sectionHeading")
         status_label = QLabel(card)
         header.addWidget(title)
         header.addStretch()
@@ -100,6 +102,7 @@ class ModelManagerDialog(QDialog):
             f'<a href="{entry.repository}">Source</a>',
             card,
         )
+        meta.setObjectName("secondaryText")
         meta.setOpenExternalLinks(True)
 
         actions = QHBoxLayout()
