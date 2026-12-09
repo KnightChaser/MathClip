@@ -33,9 +33,17 @@ _HTML = """<!doctype html>
 <link rel="stylesheet" href="katex.min.css">
 <script src="katex.min.js"></script>
 <style>
-  body { margin: 0; padding: 20px; background: #fff; color: #152033; }
+  html, body { width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden; }
+  body { background: #fff; color: #152033; }
   body.dark { background: #1f2937; color: #f3f4f6; }
-  main { min-height: 80px; font-size: 21px; overflow: auto; }
+  #stage {
+    width: 100%; height: 100%; box-sizing: border-box; padding: 16px;
+    display: flex; align-items: center; justify-content: center; overflow: hidden;
+  }
+  #formula {
+    font-size: 21px; transform-origin: center center; display: inline-block;
+  }
+  #formula .katex-display { margin: 0; }
   .image-measure {
     position: absolute; visibility: hidden; top: 0; left: 0;
     width: max-content; min-height: 0; overflow: visible;
@@ -43,24 +51,57 @@ _HTML = """<!doctype html>
   .image-measure .katex-display { margin: 0; }
   .image-measure .katex-html > .tag { position: static; margin-left: 1em; }
   @media print {
+    html, body, #stage {
+      width: auto; height: auto; overflow: visible; display: block; padding: 0;
+    }
     body, body.dark {
       background: #fff; color: #152033;
       padding: PRINT_MARGINpx; print-color-adjust: exact;
     }
-    main { min-height: 0; width: max-content; overflow: visible; outline: none; }
+    #formula {
+      min-height: 0; width: max-content; overflow: visible;
+      outline: none; transform: none !important;
+    }
     .katex-display { margin: 0; }
     .katex-display > .katex { text-align: left; }
     .katex-html > .tag { position: static; margin-left: 1em; }
   }
 </style>
-<main id="formula"></main>
+<div id="stage"><main id="formula"></main></div>
 <script>
 window.setTheme = (dark) => {
   document.body.classList.toggle("dark", Boolean(dark));
 };
+window.formulaSize = () => {
+  const source = document.getElementById("formula");
+  if (!source.firstElementChild) return null;
+  const clone = source.cloneNode(true);
+  clone.removeAttribute("id");
+  clone.style.transform = "";
+  clone.classList.add("image-measure");
+  document.body.appendChild(clone);
+  const bounds = clone.getBoundingClientRect();
+  clone.remove();
+  return [bounds.width, bounds.height];
+};
+window.applyFitScale = () => {
+  const stage = document.getElementById("stage");
+  const formula = document.getElementById("formula");
+  const size = window.formulaSize();
+  if (!size || size[0] <= 0 || size[1] <= 0) {
+    formula.style.transform = "";
+    return 1.0;
+  }
+  const availW = Math.max(1, stage.clientWidth - 32);
+  const availH = Math.max(1, stage.clientHeight - 32);
+  const scale = Math.max(0.05, Math.min(availW / size[0], availH / size[1], 1.0));
+  formula.style.transform = scale < 0.999 ? `scale(${scale})` : "";
+  return scale;
+};
 window.renderFormula = (latex) => {
   const target = document.getElementById("formula");
   target.replaceChildren();
+  target.style.transform = "";
   if (!latex) return "";
   if (latex.length > 16000) return "Formula is too long to preview.";
   try {
@@ -68,22 +109,29 @@ window.renderFormula = (latex) => {
       displayMode: true, trust: false, throwOnError: true,
       maxSize: 40, maxExpand: 500, macros: {},
     });
+    window.applyFitScale();
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => window.applyFitScale());
+    }
     return "";
   } catch (error) {
+    target.style.transform = "";
     return String(error.message);
   }
 };
-window.formulaSize = () => {
-  const source = document.getElementById("formula");
-  if (!source.firstElementChild) return null;
-  const clone = source.cloneNode(true);
-  clone.removeAttribute("id");
-  clone.classList.add("image-measure");
-  document.body.appendChild(clone);
-  const bounds = clone.getBoundingClientRect();
-  clone.remove();
-  return [bounds.width, bounds.height];
-};
+(() => {
+  const stage = document.getElementById("stage");
+  let rafId = 0;
+  if (typeof ResizeObserver !== "undefined") {
+    new ResizeObserver(() => {
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        rafId = 0;
+        window.applyFitScale();
+      });
+    }).observe(stage);
+  }
+})();
 </script>
 """.replace("PRINT_MARGIN", str(_PAPER_MARGIN))
 
