@@ -9,8 +9,8 @@ from PySide6.QtWidgets import (
     QDialog,
     QHBoxLayout,
     QLabel,
-    QPlainTextEdit,
     QPushButton,
+    QTextBrowser,
     QVBoxLayout,
 )
 
@@ -67,9 +67,9 @@ class AboutDialog(QDialog):
         links.setOpenExternalLinks(True)
 
         notices_label = QLabel("Third-party notices", self)
-        notices = QPlainTextEdit(self)
-        notices.setReadOnly(True)
-        notices.setPlainText(load_third_party_notices())
+        notices = QTextBrowser(self)
+        notices.setOpenExternalLinks(True)
+        notices.setMarkdown(load_third_party_notices())
 
         updates_button = QPushButton("Check for updates", self)
         updates_button.clicked.connect(self._check_updates)

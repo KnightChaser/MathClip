@@ -15,7 +15,7 @@ QLabel#originalView {
     border: 1px solid #cbd5e1;
     border-radius: 6px;
 }
-QPlainTextEdit, QComboBox {
+QPlainTextEdit, QTextBrowser, QComboBox {
     background-color: #ffffff;
     color: #0f172a;
     border: 1px solid #cbd5e1;
@@ -62,7 +62,7 @@ QLabel#originalView {
     border: 1px solid #374151;
     border-radius: 6px;
 }
-QPlainTextEdit, QComboBox {
+QPlainTextEdit, QTextBrowser, QComboBox {
     background-color: #1f2937;
     color: #f3f4f6;
     border: 1px solid #374151;
