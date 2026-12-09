@@ -5,7 +5,7 @@ vendor = root / "vendor"
 icon = root / "mathclip" / "assets" / "mathclip.ico"
 model_files = (
     "encoder_model.onnx",
-    "decoder_model.onnx",
+    "decoder_model_merged.onnx",
     "tokenizer.json",
     "generation_config.json",
 )

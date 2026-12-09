@@ -3,7 +3,8 @@
 from collections.abc import Callable
 
 from .base import OCREngine
-from .pix2text import DEFAULT_MODEL_ID, Pix2TextEngine
+from .pix2text import DEFAULT_MODEL_ID
+from .pix2text_cached import Pix2TextCachedEngine
 
 EngineFactory = Callable[[], OCREngine]
 
@@ -34,7 +35,7 @@ class EngineRegistry:
 
 
 def create_default_registry() -> EngineRegistry:
-    """Create the default registry with the bundled Pix2Text engine."""
+    """Create the default registry with the bundled KV-cached Pix2Text engine."""
     registry = EngineRegistry()
-    registry.register(DEFAULT_MODEL_ID, Pix2TextEngine)
+    registry.register(DEFAULT_MODEL_ID, Pix2TextCachedEngine)
     return registry
