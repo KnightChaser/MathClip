@@ -66,6 +66,14 @@ def main():
             fetch(f"{LOCK['repository']}/{name}", file, checksum)
         if not file.is_file() or sha256(file) != checksum.lower():
             raise SystemExit(f"Missing or invalid model resource: {name}")
+    for extra in LOCK.get("extra_files", []):
+        name = extra["name"]
+        checksum = extra["sha256"]
+        file = VENDOR / "pix" / name
+        if not args.verify_only:
+            fetch(extra["url"], file, checksum)
+        if not file.is_file() or sha256(file) != checksum.lower():
+            raise SystemExit(f"Missing or invalid model resource: {name}")
     katex = LOCK["katex"]
     archive = VENDOR / "downloads" / f"katex-{katex['version']}.tgz"
     if not args.verify_only:

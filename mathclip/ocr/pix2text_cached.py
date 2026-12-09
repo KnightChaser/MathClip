@@ -5,13 +5,14 @@ from pathlib import Path
 
 from ..latex import normalize_ocr_text
 from .base import vendor_path
-from .pix2text import DEFAULT_MODEL_ID
+
+PIX2TEXT_CACHED_MODEL_ID = "pix2text-mfr-1.5-cached"
 
 
 class Pix2TextCachedEngine:
     """Load once per process and run sequentially with per-request KV-cache."""
 
-    model_id = DEFAULT_MODEL_ID
+    model_id = PIX2TEXT_CACHED_MODEL_ID
 
     def __init__(self, model_dir: Path | None = None):
         import onnxruntime as ort
