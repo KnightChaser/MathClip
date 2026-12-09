@@ -11,7 +11,7 @@ license texts and attribution notices for the bundled components.
 
 | Bundled component | Upstream source |
 | --- | --- |
-| MathClip application code and packaging scripts | [GitHub source at the v0.2.0 tag](https://github.com/KnightChaser/MathClip/tree/v0.2.0) |
+| MathClip application code and packaging scripts | [GitHub source at the v0.2.0 tag](https://github.com/KnightChaser/MathClip/tree/v0.2.1) |
 | Qt 6.12.1 | [Qt 6.12.1 source archive](https://download.qt.io/official_releases/qt/6.12/6.12.1/single/qt-everywhere-src-6.12.1.tar.xz) |
 | PySide6 and Shiboken6 6.12.1, including the Python bindings for Qt WebEngine and Qt PDF | [Qt for Python 6.12.1 source archive](https://download.qt.io/official_releases/QtForPython/pyside6/PySide6-6.12.1-src/pyside-setup-everywhere-src-6.12.1.tar.xz) |
 | Qt WebEngine and Qt PDF 6.140.0 | [Qt WebEngine 6.140.0 source archive, including Chromium](https://download.qt.io/official_releases/qtwebengine/6.140/6.140.0/src/qtwebengine-everywhere-src-6.140.0.tar.xz) |
@@ -29,7 +29,7 @@ debug those library modifications. The tagged source contains the application
 code, dependency lock, asset hashes, and PyInstaller spec needed to recombine
 the application with compatible replacement libraries.
 
-1. Check out `v0.2.0` and use the [build prerequisites](README.md#build-from-source).
+1. Check out `v0.2.1` and use the [build prerequisites](README.md#build-from-source).
    Run `uv sync --locked --python 3.12`, then
    `uv run --no-sync python scripts/vendor.py`.
 2. Build your modified libraries from the corresponding source above. Install

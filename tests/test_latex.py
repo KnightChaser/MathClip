@@ -65,9 +65,7 @@ class FormatLatexMultilineTests(unittest.TestCase):
             r"\end{matrix} \right) \in \mathbb { R } ^ { m \times n }"
         )
         formatted = format_latex_multiline(src)
-        self.assertIn(
-            "J_{f} (\\mathbf{x}) = \\left(\n\\begin{matrix}\n  {", formatted
-        )
+        self.assertIn("J_{f} (\\mathbf{x}) = \\left(\n\\begin{matrix}\n  {", formatted)
         self.assertIn("\\frac{\\partial f_{1}}{\\partial x_{1}}", formatted)
         self.assertIn("\\in \\mathbb{R}^{m \\times n}", formatted)
 

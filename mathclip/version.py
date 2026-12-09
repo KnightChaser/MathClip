@@ -5,7 +5,7 @@ from pathlib import Path
 from .ocr.base import vendor_path
 
 APP_NAME = "MathClip"
-APP_VERSION = "0.2.0"
+APP_VERSION = "0.2.1"
 APP_DEVELOPER = "KnightChaser"
 APP_DESCRIPTION = (
     "Offline Windows utility for capturing and editing mathematical notation."
