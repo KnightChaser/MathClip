@@ -6,8 +6,14 @@ from ctypes import wintypes
 from pathlib import Path
 
 from PIL.ImageQt import ImageQt
-from PySide6.QtCore import QAbstractNativeEventFilter, Qt, QTimer
-from PySide6.QtGui import QFontDatabase, QFontInfo, QIcon, QPixmap
+from PySide6.QtCore import QAbstractNativeEventFilter, Qt, QTimer, QUrl
+from PySide6.QtGui import (
+    QDesktopServices,
+    QFontDatabase,
+    QFontInfo,
+    QIcon,
+    QPixmap,
+)
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -43,6 +49,7 @@ from .outputs import UnicodeFidelity, to_markdown, to_unicode
 from .preview import FormulaPreview
 from .settings import SettingsStore
 from .ui import AboutDialog, ModelManagerDialog, apply_theme
+from .updater import UpdateCheckResult, UpdateCheckWorker, UpdateStatus
 from .version import APP_NAME, APP_VERSION
 
 _USER32 = ctypes.windll.user32
@@ -359,12 +366,14 @@ class ReviewWindow(QMainWindow):
         self._tray_menu = QMenu(self)
         self._tray_menu.addAction("Capture area", self.capture)
         self._tray_menu.addAction("Open review", self.open_review)
+        self._tray_menu.addAction("Check for updates", self.check_for_updates)
         self._tray_menu.addAction("About MathClip", self.open_about)
         self._tray_menu.addSeparator()
         self._tray_menu.addAction("Exit", self.exit_app)
         self._tray.setContextMenu(self._tray_menu)
         self._tray.activated.connect(self._tray_activated)
         self._tray.show()
+        self._update_worker: UpdateCheckWorker | None = None
         self._apply_current_theme()
         self._refresh_model_selector()
         if self._settings.selected_model_id != self._active_model_id:
@@ -585,8 +594,41 @@ class ReviewWindow(QMainWindow):
         self._status.setText(f"Active OCR model: {entry.display_name}")
 
     def open_about(self) -> None:
-        dialog = AboutDialog(self)
+        dialog = AboutDialog(self, on_check_updates=self.check_for_updates)
         dialog.exec()
+
+    def check_for_updates(self) -> None:
+        if self._update_worker is not None and self._update_worker.isRunning():
+            return
+        self._status.setText("Checking for updates…")
+        worker = UpdateCheckWorker(self)
+        worker.completed.connect(self._handle_update_result)
+        worker.finished.connect(self._clear_update_worker)
+        self._update_worker = worker
+        worker.start()
+
+    def _clear_update_worker(self) -> None:
+        self._update_worker = None
+
+    def _handle_update_result(self, result: UpdateCheckResult) -> None:
+        self._status.setText(result.message)
+        if result.status == UpdateStatus.UP_TO_DATE:
+            QMessageBox.information(self, "Up to date", result.message)
+            return
+        if result.status == UpdateStatus.UPDATE_AVAILABLE:
+            box = QMessageBox(self)
+            box.setIcon(QMessageBox.Icon.Information)
+            box.setWindowTitle("Update available")
+            box.setText(result.message)
+            open_btn = box.addButton(
+                "Open Releases", QMessageBox.ButtonRole.AcceptRole
+            )
+            box.addButton("Close", QMessageBox.ButtonRole.RejectRole)
+            box.exec()
+            if box.clickedButton() == open_btn:
+                QDesktopServices.openUrl(QUrl(result.release_url))
+            return
+        QMessageBox.warning(self, "Update check failed", result.message)
 
     def open_model_manager(self) -> None:
         if self._ocr.isRunning():
