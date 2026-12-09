@@ -1,0 +1,41 @@
+[
+  {
+    "model_id": "pix2text-mfr-1.5",
+    "display_name": "Pix2Text MFR 1.5 (Cached)",
+    "description": "Bundled default offline mathematical OCR model with KV-cached ONNX decoding.",
+    "engine": "pix2text-cached",
+    "bundled": true,
+    "repository": "https://huggingface.co/strangelab/pix2text-mfr-1.5-onnx-cache",
+    "revision": "e5ab741795ec843da9e8e9996125f2a715e655d8",
+    "license": "MIT",
+    "runtime": "onnxruntime",
+    "device": "cpu",
+    "total_size": 119820842,
+    "files": [
+      {
+        "filename": "encoder_model.onnx",
+        "url": "https://huggingface.co/strangelab/pix2text-mfr-1.5-onnx-cache/resolve/e5ab741795ec843da9e8e9996125f2a715e655d8/encoder_model.onnx",
+        "size": 87510770,
+        "sha256": "080a3f660f08bc9ebcacdd96e34be6b6400f8c7e62d7cd0dd8251badc37f610b"
+      },
+      {
+        "filename": "decoder_model_merged.onnx",
+        "url": "https://huggingface.co/strangelab/pix2text-mfr-1.5-onnx-cache/resolve/e5ab741795ec843da9e8e9996125f2a715e655d8/decoder_model_merged.onnx",
+        "size": 32196694,
+        "sha256": "bdaca28c930e12a3d1149cac5327047fc3e63f32ea62c3cd88f578b74199662f"
+      },
+      {
+        "filename": "generation_config.json",
+        "url": "https://huggingface.co/strangelab/pix2text-mfr-1.5-onnx-cache/resolve/e5ab741795ec843da9e8e9996125f2a715e655d8/generation_config.json",
+        "size": 210,
+        "sha256": "bddbc4c51d977d498bf214ae745795f6af3bb813e5c0982bac33e2164ceffa6a"
+      },
+      {
+        "filename": "tokenizer.json",
+        "url": "https://huggingface.co/strangelab/pix2text-mfr-1.5-onnx-cache/resolve/e5ab741795ec843da9e8e9996125f2a715e655d8/tokenizer.json",
+        "size": 113168,
+        "sha256": "4ffbeb2143e6a38324bb6111b7a8109530d38a076a8439aa5777535f0a32758a"
+      }
+    ]
+  }
+]

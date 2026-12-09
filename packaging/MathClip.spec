@@ -12,6 +12,7 @@ model_files = (
 files = [(str(vendor / "pix" / name), "vendor/pix") for name in model_files]
 files += [
     (str(icon), "mathclip/assets"),
+    (str(root / "mathclip" / "models" / "catalog.json"), "mathclip/models"),
     (str(vendor / "katex"), "vendor/katex"),
     (str(root / "THIRD_PARTY.md"), "vendor"),
 ]
