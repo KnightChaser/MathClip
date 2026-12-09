@@ -10,6 +10,9 @@ from PySide6.QtCore import QAbstractNativeEventFilter, Qt, QThread, QTimer, Sign
 from PySide6.QtGui import QFontDatabase, QFontInfo, QIcon, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
+    QCheckBox,
+    QDialog,
+    QFormLayout,
     QHBoxLayout,
     QLabel,
     QMainWindow,
@@ -17,6 +20,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPlainTextEdit,
     QPushButton,
+    QSlider,
     QSplitter,
     QSystemTrayIcon,
     QVBoxLayout,
@@ -26,6 +30,7 @@ from PySide6.QtWidgets import (
 from .capture import DesktopSelection, enable_per_monitor_dpi
 from .ocr import Pix2TextEngine
 from .outputs import UnicodeFidelity, to_markdown, to_unicode
+from .preprocessing import PreprocessingOptions, preprocess_image
 from .preview import FormulaPreview
 
 _USER32 = ctypes.windll.user32
@@ -48,21 +53,23 @@ class CaptureHotkey(QAbstractNativeEventFilter):
 
 
 class _OCRThread(QThread):
-    recognized = Signal(str)
-    failed = Signal(str)
+    recognized = Signal(int, str)
+    failed = Signal(int, str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self.request_id = 0
         self.image = None
         self._engine = None
 
     def run(self):
+        request_id = self.request_id
         try:
             if self._engine is None:
                 self._engine = Pix2TextEngine()
-            self.recognized.emit(self._engine.recognize(self.image))
+            self.recognized.emit(request_id, self._engine.recognize(self.image))
         except Exception as error:
-            self.failed.emit(f"OCR failed. {error}")
+            self.failed.emit(request_id, f"OCR failed. {error}")
         finally:
             self.image = None
 
@@ -95,12 +102,140 @@ class _OriginalView(QLabel):
             )
 
 
+class _AdjustmentsDialog(QDialog):
+    def __init__(self, image, initial_options, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Retry with adjustments")
+        self.resize(760, 520)
+        self.setMinimumSize(600, 420)
+        self._source = image.copy()
+
+        self._original_view = _OriginalView()
+        self._original_view.set_image(self._source)
+        self._processed_view = _OriginalView()
+
+        previews = QSplitter()
+        previews.addWidget(ReviewWindow._panel("Original", self._original_view))
+        previews.addWidget(ReviewWindow._panel("Processed", self._processed_view))
+        previews.setSizes([360, 360])
+
+        self._contrast_slider, self._contrast_label, contrast_row = self._make_slider(
+            50, 250, initial_options.contrast, "%"
+        )
+        self._brightness_slider, self._brightness_label, brightness_row = (
+            self._make_slider(50, 150, initial_options.brightness, "%")
+        )
+        self._padding_slider, self._padding_label, padding_row = self._make_slider(
+            0, 64, initial_options.padding, " px"
+        )
+
+        self._invert = QCheckBox("Invert colors")
+        self._invert.setChecked(initial_options.invert)
+        self._grayscale = QCheckBox("Grayscale")
+        self._grayscale.setChecked(initial_options.grayscale)
+        self._auto_contrast = QCheckBox("Auto contrast")
+        self._auto_contrast.setChecked(initial_options.auto_contrast)
+        self._auto_crop = QCheckBox("Auto crop")
+        self._auto_crop.setChecked(initial_options.auto_crop)
+
+        for widget in (
+            self._contrast_slider,
+            self._brightness_slider,
+            self._padding_slider,
+        ):
+            widget.valueChanged.connect(self._refresh_preview)
+        for checkbox in (
+            self._invert,
+            self._grayscale,
+            self._auto_contrast,
+            self._auto_crop,
+        ):
+            checkbox.toggled.connect(self._refresh_preview)
+
+        form = QFormLayout()
+        form.addRow("Contrast", contrast_row)
+        form.addRow("Brightness", brightness_row)
+        form.addRow("Padding", padding_row)
+
+        toggles = QHBoxLayout()
+        toggles.addWidget(self._invert)
+        toggles.addWidget(self._grayscale)
+        toggles.addWidget(self._auto_contrast)
+        toggles.addWidget(self._auto_crop)
+        toggles.addStretch()
+
+        reset_button = QPushButton("Reset adjustments")
+        reset_button.clicked.connect(self._reset)
+        cancel_button = QPushButton("Cancel")
+        cancel_button.clicked.connect(self.reject)
+        retry_button = QPushButton("Retry OCR")
+        retry_button.setDefault(True)
+        retry_button.clicked.connect(self.accept)
+
+        buttons = QHBoxLayout()
+        buttons.addWidget(reset_button)
+        buttons.addStretch()
+        buttons.addWidget(cancel_button)
+        buttons.addWidget(retry_button)
+
+        layout = QVBoxLayout(self)
+        layout.addWidget(previews, 1)
+        layout.addLayout(form)
+        layout.addLayout(toggles)
+        layout.addLayout(buttons)
+
+        self._refresh_preview()
+
+    @staticmethod
+    def _make_slider(minimum, maximum, value, suffix):
+        slider = QSlider(Qt.Orientation.Horizontal)
+        slider.setRange(minimum, maximum)
+        slider.setValue(value)
+        label = QLabel(f"{value}{suffix}")
+        label.setMinimumWidth(48)
+        slider.valueChanged.connect(lambda v: label.setText(f"{v}{suffix}"))
+        row = QWidget()
+        row_layout = QHBoxLayout(row)
+        row_layout.setContentsMargins(0, 0, 0, 0)
+        row_layout.addWidget(slider, 1)
+        row_layout.addWidget(label)
+        return slider, label, row
+
+    def options(self) -> PreprocessingOptions:
+        return PreprocessingOptions(
+            contrast=self._contrast_slider.value(),
+            brightness=self._brightness_slider.value(),
+            padding=self._padding_slider.value(),
+            invert=self._invert.isChecked(),
+            grayscale=self._grayscale.isChecked(),
+            auto_contrast=self._auto_contrast.isChecked(),
+            auto_crop=self._auto_crop.isChecked(),
+        )
+
+    def _reset(self):
+        defaults = PreprocessingOptions()
+        self._contrast_slider.setValue(defaults.contrast)
+        self._brightness_slider.setValue(defaults.brightness)
+        self._padding_slider.setValue(defaults.padding)
+        self._invert.setChecked(defaults.invert)
+        self._grayscale.setChecked(defaults.grayscale)
+        self._auto_contrast.setChecked(defaults.auto_contrast)
+        self._auto_crop.setChecked(defaults.auto_crop)
+
+    def _refresh_preview(self):
+        processed = preprocess_image(self._source, self.options())
+        self._processed_view.set_image(processed)
+
+
 class ReviewWindow(QMainWindow):
     def __init__(self, app):
         super().__init__()
         self._app = app
         self._selecting = False
         self._was_visible = False
+        self._captured_image = None
+        self._ocr_request_id = 0
+        self._last_preprocessing = PreprocessingOptions()
         self._raw = ""
         self._preview_available = False
         self._copying_preview = False
@@ -109,7 +244,7 @@ class ReviewWindow(QMainWindow):
         self.resize(900, 620)
         self.setMinimumSize(650, 480)
         self._selector = DesktopSelection(self)
-        self._selector.selected.connect(self._start_ocr)
+        self._selector.selected.connect(self._handle_capture)
         self._selector.cancelled.connect(self._capture_cancelled)
         self._ocr = _OCRThread(self)
         self._ocr.recognized.connect(self._recognized)
@@ -121,6 +256,10 @@ class ReviewWindow(QMainWindow):
         self.setWindowIcon(icon)
         self._capture = QPushButton("Capture area")
         self._capture.clicked.connect(self.capture)
+        self._retry = QPushButton("Retry")
+        self._retry.clicked.connect(self.retry_ocr)
+        self._retry_adjusted = QPushButton("Retry with adjustments…")
+        self._retry_adjusted.clicked.connect(self.retry_with_adjustments)
         self._reset = QPushButton("Reset to OCR")
         self._reset.clicked.connect(lambda: self._editor.setPlainText(self._raw))
         self._copy = QPushButton("Copy LaTeX")
@@ -167,6 +306,8 @@ class ReviewWindow(QMainWindow):
 
         header = QHBoxLayout()
         header.addWidget(self._capture)
+        header.addWidget(self._retry)
+        header.addWidget(self._retry_adjusted)
         header.addStretch()
         header.addWidget(QLabel("Ctrl+Alt+M"))
         actions = QHBoxLayout()
@@ -245,31 +386,92 @@ class ReviewWindow(QMainWindow):
             self.open_review()
         self._status.setText("Capture cancelled.")
 
-    def _start_ocr(self, image):
+    def _handle_capture(self, image):
         self._selecting = False
-        self._original.set_image(image)
+        self._captured_image = image.copy()
+        self._last_preprocessing = PreprocessingOptions()
+        self._original.set_image(self._captured_image)
         self._raw = ""
         self._editor.clear()
-        self._status.setText("Reading the capture locally…")
         self.open_review()
+        self._start_ocr(self._captured_image.copy(), is_retry=False)
+
+    def _start_ocr(self, image, *, is_retry: bool):
+        self._ocr_request_id += 1
+        self._status.setText(
+            "Retrying OCR locally…" if is_retry else "Reading the capture locally…"
+        )
+        self._ocr.request_id = self._ocr_request_id
         self._ocr.image = image
         self._ocr.start()
         self._sync_controls()
 
-    def _recognized(self, latex):
+    def _recognized(self, request_id, latex):
+        if request_id != self._ocr_request_id:
+            return
         self._raw = latex
         self._editor.setPlainText(latex)
         self._editor.setFocus()
         self._status.setText("Review the transcription, then choose a copy format.")
 
-    def _failed(self, message):
+    def _failed(self, request_id, message):
+        if request_id != self._ocr_request_id:
+            return
         self._status.setText(message)
         self.open_review()
+
+    def _has_manual_edits(self) -> bool:
+        current = self._editor.toPlainText()
+        return bool(current.strip()) and current != self._raw
+
+    def _confirm_replace_edits(self) -> bool:
+        if not self._has_manual_edits():
+            return True
+        answer = QMessageBox.question(
+            self,
+            "Replace edited LaTeX?",
+            "You have manually edited the LaTeX source. "
+            "Replace it with the new OCR result?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        return answer == QMessageBox.StandardButton.Yes
+
+    def retry_ocr(self):
+        if (
+            self._ocr.isRunning()
+            or self._copying_preview
+            or self._captured_image is None
+        ):
+            return
+        if not self._confirm_replace_edits():
+            return
+        self._start_ocr(self._captured_image.copy(), is_retry=True)
+
+    def retry_with_adjustments(self):
+        if (
+            self._ocr.isRunning()
+            or self._copying_preview
+            or self._captured_image is None
+        ):
+            return
+        dialog = _AdjustmentsDialog(
+            self._captured_image, self._last_preprocessing, self
+        )
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        if not self._confirm_replace_edits():
+            return
+        self._last_preprocessing = dialog.options()
+        processed = preprocess_image(self._captured_image, self._last_preprocessing)
+        self._start_ocr(processed, is_retry=True)
 
     def _sync_controls(self):
         busy = self._ocr.isRunning()
         available = not busy and not self._copying_preview
         self._capture.setEnabled(available)
+        self._retry.setEnabled(available and self._captured_image is not None)
+        self._retry_adjusted.setEnabled(available and self._captured_image is not None)
         self._editor.setReadOnly(busy)
         self._reset.setEnabled(not busy and bool(self._raw))
         has_source = bool(self._editor.toPlainText().strip())
