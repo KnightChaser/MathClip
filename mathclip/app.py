@@ -486,9 +486,16 @@ class ReviewWindow(QMainWindow):
         self._preview.error_changed.connect(self._set_preview_note)
         self._preview.image_available.connect(self._image_available_changed)
         self._preview.image_ready.connect(self._receive_rendered_image)
-        self._status = QLabel("Choose Capture area to select a formula.")
+        self._status = QLabel("Ready")
+        self._status.setObjectName("statusMessage")
         self._status.setAccessibleName("MathClip status")
-        self._status.setWordWrap(True)
+        self._hotkey_status = QLabel("Ctrl+Alt+M")
+        self._hotkey_status.setObjectName("secondaryText")
+        self._hotkey_status.setToolTip("Global capture shortcut active")
+        status_bar = self.statusBar()
+        status_bar.setSizeGripEnabled(False)
+        status_bar.addWidget(self._status, 1)
+        status_bar.addPermanentWidget(self._hotkey_status)
         self._preview_timer = QTimer(self, singleShot=True, interval=200)
         self._preview_timer.timeout.connect(self._update_preview)
         self._editor.textChanged.connect(self._edit_changed)
@@ -505,9 +512,6 @@ class ReviewWindow(QMainWindow):
         header.addWidget(self._theme_selector)
         header.addWidget(self._about_button)
         header.addStretch()
-        hotkey_label = QLabel("Ctrl+Alt+M")
-        hotkey_label.setObjectName("secondaryText")
-        header.addWidget(hotkey_label)
         actions = QHBoxLayout()
         actions.addWidget(self._reset)
         actions.addStretch()
@@ -560,7 +564,6 @@ class ReviewWindow(QMainWindow):
         layout.addWidget(main_split, 1)
         layout.addWidget(self._preview_note)
         layout.addLayout(actions)
-        layout.addWidget(self._status)
         self.setCentralWidget(body)
 
         self._tray = QSystemTrayIcon(icon, self)
@@ -664,11 +667,32 @@ class ReviewWindow(QMainWindow):
             self._selecting = False
             self._failed(f"Screen capture failed. {error}")
 
+    def _set_status(
+        self, message: str, *, state: str = "normal", tooltip: str = ""
+    ) -> None:
+        self._status.setText(message)
+        self._status.setToolTip(tooltip or message)
+        self._status.setProperty("statusState", state)
+        self._status.style().unpolish(self._status)
+        self._status.style().polish(self._status)
+
+    def set_hotkey_available(self, available: bool) -> None:
+        if available:
+            self._hotkey_status.setText("Ctrl+Alt+M")
+            self._hotkey_status.setToolTip("Global capture shortcut active")
+            self._hotkey_status.setProperty("statusState", "normal")
+        else:
+            self._hotkey_status.setText("Ctrl+Alt+M unavailable")
+            self._hotkey_status.setToolTip("Use Capture area or the tray menu.")
+            self._hotkey_status.setProperty("statusState", "error")
+        self._hotkey_status.style().unpolish(self._hotkey_status)
+        self._hotkey_status.style().polish(self._hotkey_status)
+
     def _capture_cancelled(self):
         self._selecting = False
         if self._was_visible:
             self.open_review()
-        self._status.setText("Capture cancelled.")
+        self._set_status("Capture cancelled.")
 
     def _handle_capture(self, image):
         self._selecting = False
@@ -689,8 +713,9 @@ class ReviewWindow(QMainWindow):
         preprocessing: PreprocessingOptions | None = None,
     ):
         self._ocr_request_id += 1
-        self._status.setText(
-            "Retrying OCR locally…" if is_retry else "Reading the capture locally…"
+        self._set_status(
+            "Retrying OCR…" if is_retry else "Recognizing…",
+            state="busy",
         )
         request = OCRRequest(
             request_id=self._ocr_request_id,
@@ -709,15 +734,15 @@ class ReviewWindow(QMainWindow):
         self._raw = result.latex
         self._editor.setPlainText(result.latex)
         self._editor.setFocus()
-        self._status.setText(
-            f"Review the transcription ({result.elapsed_seconds:.2f}s), "
-            "then choose a copy format."
+        self._set_status(
+            f"Recognition complete · {result.elapsed_seconds:.2f} s",
+            state="success",
         )
 
     def _failed(self, request_id, message):
         if request_id != self._ocr_request_id:
             return
-        self._status.setText(message)
+        self._set_status("Recognition failed", state="error", tooltip=message)
         self.open_review()
 
     def _has_manual_edits(self) -> bool:
@@ -1078,10 +1103,7 @@ def main():
     modifiers = 0x0001 | 0x0002 | 0x4000  # Alt, Control, and no auto-repeat.
     handle = wintypes.HWND(int(window.winId()))
     registered = _USER32.RegisterHotKey(handle, _HOTKEY, modifiers, ord("M"))
-    if not registered:
-        window.statusBar().showMessage(
-            "Ctrl+Alt+M is unavailable. Use Capture area or the tray menu."
-        )
+    window.set_hotkey_available(bool(registered))
     window.open_review()
     try:
         return app.exec()

@@ -21,6 +21,20 @@ QLabel#secondaryText {
     font-size: 9pt;
     color: #475569;
 }
+QStatusBar {
+    background-color: #f1f5f9;
+    border-top: 1px solid #cbd5e1;
+}
+QLabel[statusState="busy"] {
+    color: #0369a1;
+}
+QLabel[statusState="success"] {
+    color: #15803d;
+}
+QLabel[statusState="error"] {
+    color: #b91c1c;
+    font-weight: 600;
+}
 QLabel#originalView {
     background-color: #f1f5f9;
     color: #334155;
@@ -143,6 +157,20 @@ QLabel#sectionHeading {
 QLabel#secondaryText {
     font-size: 9pt;
     color: #94a3b8;
+}
+QStatusBar {
+    background-color: #0f172a;
+    border-top: 1px solid #374151;
+}
+QLabel[statusState="busy"] {
+    color: #38bdf8;
+}
+QLabel[statusState="success"] {
+    color: #4ade80;
+}
+QLabel[statusState="error"] {
+    color: #f87171;
+    font-weight: 600;
 }
 QLabel#originalView {
     background-color: #1f2937;
