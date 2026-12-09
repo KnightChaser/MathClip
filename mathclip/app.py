@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
     QFormLayout,
+    QFrame,
     QHBoxLayout,
     QLabel,
     QMainWindow,
@@ -311,7 +312,9 @@ class ReviewWindow(QMainWindow):
         font.setPixelSize(size + 2)
         self._editor.setFont(font)
         self._original = _OriginalView()
+        self._original.setMinimumSize(0, 0)
         self._preview = FormulaPreview()
+        self._preview.setMinimumSize(0, 0)
         self._preview_note = QLabel()
         self._preview_note.setWordWrap(True)
         self._preview.error_changed.connect(self._preview_note.setText)
@@ -339,11 +342,15 @@ class ReviewWindow(QMainWindow):
         actions.addStretch()
         for button in self._text_copy_buttons:
             actions.addWidget(button)
-        previews = QSplitter()
+        previews = QSplitter(Qt.Orientation.Horizontal)
+        previews.setChildrenCollapsible(False)
+        previews.setHandleWidth(8)
         previews.addWidget(self._panel("Original capture", self._original))
         previews.addWidget(
             self._panel("Rendered preview", self._preview, self._copy_image)
         )
+        previews.setStretchFactor(0, 1)
+        previews.setStretchFactor(1, 1)
         previews.setSizes([450, 450])
 
         body = QWidget()
@@ -385,17 +392,35 @@ class ReviewWindow(QMainWindow):
         self._sync_controls()
 
     @staticmethod
-    def _panel(title, widget, action=None):
+    def _panel(title, widget, action=None, *, header_height=32):
         panel = QWidget()
         layout = QVBoxLayout(panel)
         layout.setContentsMargins(0, 0, 0, 0)
-        header = QHBoxLayout()
-        header.addWidget(QLabel(title))
+        layout.setSpacing(6)
+
+        header_box = QWidget(panel)
+        header_box.setFixedHeight(header_height)
+        header = QHBoxLayout(header_box)
+        header.setContentsMargins(0, 0, 0, 0)
+        header.setSpacing(8)
+        title_label = QLabel(title, header_box)
+        title_label.setAlignment(
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+        )
+        header.addWidget(title_label)
         header.addStretch()
         if action is not None:
-            header.addWidget(action)
-        layout.addLayout(header)
-        layout.addWidget(widget, 1)
+            header.addWidget(action, 0, Qt.AlignmentFlag.AlignVCenter)
+
+        viewport = QFrame(panel)
+        viewport.setObjectName("comparisonViewport")
+        viewport.setMinimumSize(220, 150)
+        viewport_layout = QVBoxLayout(viewport)
+        viewport_layout.setContentsMargins(1, 1, 1, 1)
+        viewport_layout.addWidget(widget)
+
+        layout.addWidget(header_box)
+        layout.addWidget(viewport, 1)
         return panel
 
     def capture(self):

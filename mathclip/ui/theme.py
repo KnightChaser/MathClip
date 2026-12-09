@@ -12,6 +12,11 @@ QMainWindow, QDialog, QWidget {
 QLabel#originalView {
     background-color: #f1f5f9;
     color: #334155;
+    border: none;
+    border-radius: 5px;
+}
+QFrame#comparisonViewport {
+    background-color: #ffffff;
     border: 1px solid #cbd5e1;
     border-radius: 6px;
 }
@@ -59,6 +64,11 @@ QMainWindow, QDialog, QWidget {
 QLabel#originalView {
     background-color: #1f2937;
     color: #cbd5e1;
+    border: none;
+    border-radius: 5px;
+}
+QFrame#comparisonViewport {
+    background-color: #1f2937;
     border: 1px solid #374151;
     border-radius: 6px;
 }
