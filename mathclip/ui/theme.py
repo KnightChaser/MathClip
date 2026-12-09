@@ -87,6 +87,26 @@ QFrame#sectionSeparator {
     background-color: #cbd5e1;
     max-height: 1px;
 }
+QTabWidget::pane {
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background-color: #ffffff;
+}
+QTabBar::tab {
+    background-color: #f1f5f9;
+    color: #475569;
+    border: 1px solid #cbd5e1;
+    border-bottom: none;
+    border-top-left-radius: 6px;
+    border-top-right-radius: 6px;
+    padding: 5px 12px;
+    margin-right: 2px;
+}
+QTabBar::tab:selected {
+    background-color: #ffffff;
+    color: #0f172a;
+    font-weight: 600;
+}
 QFrame#modelCard {
     border: 1px solid #cbd5e1;
     border-radius: 6px;
@@ -195,6 +215,26 @@ QFrame#toolbarSeparator {
 QFrame#sectionSeparator {
     background-color: #374151;
     max-height: 1px;
+}
+QTabWidget::pane {
+    border: 1px solid #374151;
+    border-radius: 6px;
+    background-color: #1f2937;
+}
+QTabBar::tab {
+    background-color: #111827;
+    color: #94a3b8;
+    border: 1px solid #374151;
+    border-bottom: none;
+    border-top-left-radius: 6px;
+    border-top-right-radius: 6px;
+    padding: 5px 12px;
+    margin-right: 2px;
+}
+QTabBar::tab:selected {
+    background-color: #1f2937;
+    color: #f8fafc;
+    font-weight: 600;
 }
 QFrame#modelCard {
     border: 1px solid #374151;

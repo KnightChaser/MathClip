@@ -7,11 +7,14 @@ from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices, QIcon
 from PySide6.QtWidgets import (
     QDialog,
+    QFrame,
     QHBoxLayout,
     QLabel,
     QPushButton,
+    QTabWidget,
     QTextBrowser,
     QVBoxLayout,
+    QWidget,
 )
 
 from ..version import (
@@ -36,23 +39,32 @@ class AboutDialog(QDialog):
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle(f"About {APP_NAME}")
-        self.resize(560, 440)
-        self.setMinimumSize(460, 360)
+        self.resize(520, 360)
+        self.setMinimumSize(440, 300)
         self._on_check_updates = on_check_updates
 
         icon_path = Path(__file__).resolve().parent.parent / "assets" / "mathclip.ico"
         icon_label = QLabel(self)
-        icon_label.setPixmap(QIcon(str(icon_path)).pixmap(48, 48))
+        icon_label.setPixmap(QIcon(str(icon_path)).pixmap(56, 56))
 
-        title = QLabel(f"{APP_NAME}  ·  Version {APP_VERSION}", self)
+        title = QLabel(APP_NAME, self)
         title.setObjectName("sectionHeading")
+        version_badge = QLabel(f"Version {APP_VERSION}", self)
+        version_badge.setObjectName("statusBadge")
+        title_row = QHBoxLayout()
+        title_row.setSpacing(8)
+        title_row.addWidget(title)
+        title_row.addWidget(version_badge)
+        title_row.addStretch()
+
         developer = QLabel(f"Developer: {APP_DEVELOPER}", self)
         developer.setObjectName("secondaryText")
         description = QLabel(APP_DESCRIPTION, self)
         description.setWordWrap(True)
 
         info_col = QVBoxLayout()
-        info_col.addWidget(title)
+        info_col.setSpacing(4)
+        info_col.addLayout(title_row)
         info_col.addWidget(developer)
         info_col.addWidget(description)
 
@@ -68,13 +80,32 @@ class AboutDialog(QDialog):
         )
         links.setOpenExternalLinks(True)
 
-        notices_label = QLabel("Third-party notices", self)
-        notices_label.setObjectName("sectionHeading")
-        notices = QTextBrowser(self)
+        overview_tab = QWidget(self)
+        overview_layout = QVBoxLayout(overview_tab)
+        overview_layout.setContentsMargins(12, 12, 12, 12)
+        overview_layout.setSpacing(12)
+        overview_layout.addLayout(top)
+        overview_layout.addWidget(links)
+        overview_layout.addStretch()
+
+        notices_tab = QWidget(self)
+        notices_layout = QVBoxLayout(notices_tab)
+        notices_layout.setContentsMargins(8, 8, 8, 8)
+        notices = QTextBrowser(notices_tab)
         notices.setOpenExternalLinks(True)
         notices.setMarkdown(load_third_party_notices())
+        notices_layout.addWidget(notices, 1)
+
+        tabs = QTabWidget(self)
+        tabs.addTab(overview_tab, "Overview")
+        tabs.addTab(notices_tab, "Third-party notices")
+
+        separator = QFrame(self)
+        separator.setObjectName("sectionSeparator")
+        separator.setFixedHeight(1)
 
         updates_button = QPushButton("Check for updates", self)
+        updates_button.setObjectName("primaryButton")
         updates_button.clicked.connect(self._check_updates)
         close_button = QPushButton("Close", self)
         close_button.setDefault(True)
@@ -86,10 +117,10 @@ class AboutDialog(QDialog):
         buttons.addWidget(close_button)
 
         layout = QVBoxLayout(self)
-        layout.addLayout(top)
-        layout.addWidget(links)
-        layout.addWidget(notices_label)
-        layout.addWidget(notices, 1)
+        layout.setContentsMargins(14, 12, 14, 12)
+        layout.setSpacing(10)
+        layout.addWidget(tabs, 1)
+        layout.addWidget(separator)
         layout.addLayout(buttons)
 
     def _check_updates(self) -> None:
