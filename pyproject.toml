@@ -1,6 +1,6 @@
 [project]
 name = "mathclip"
-version = "0.1.2"
+version = "0.2.0"
 description = "Offline Windows utility for capturing and editing mathematical notation"
 requires-python = ">=3.12,<3.13"
 dependencies = [

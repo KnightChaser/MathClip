@@ -42,7 +42,8 @@ from .ocr import (
 from .outputs import UnicodeFidelity, to_markdown, to_unicode
 from .preview import FormulaPreview
 from .settings import SettingsStore
-from .ui import ModelManagerDialog, apply_theme
+from .ui import AboutDialog, ModelManagerDialog, apply_theme
+from .version import APP_NAME, APP_VERSION
 
 _USER32 = ctypes.windll.user32
 _HOTKEY = 0x4D43
@@ -270,6 +271,8 @@ class ReviewWindow(QMainWindow):
         theme_index = max(0, self._theme_selector.findData(self._settings.theme))
         self._theme_selector.setCurrentIndex(theme_index)
         self._theme_selector.currentIndexChanged.connect(self._theme_selected)
+        self._about_button = QPushButton("About")
+        self._about_button.clicked.connect(self.open_about)
         self._reset = QPushButton("Reset to OCR")
         self._reset.clicked.connect(lambda: self._editor.setPlainText(self._raw))
         self._copy = QPushButton("Copy LaTeX")
@@ -321,6 +324,7 @@ class ReviewWindow(QMainWindow):
         header.addWidget(self._model_selector)
         header.addWidget(self._manage_models)
         header.addWidget(self._theme_selector)
+        header.addWidget(self._about_button)
         header.addStretch()
         header.addWidget(QLabel("Ctrl+Alt+M"))
         actions = QHBoxLayout()
@@ -355,6 +359,7 @@ class ReviewWindow(QMainWindow):
         self._tray_menu = QMenu(self)
         self._tray_menu.addAction("Capture area", self.capture)
         self._tray_menu.addAction("Open review", self.open_review)
+        self._tray_menu.addAction("About MathClip", self.open_about)
         self._tray_menu.addSeparator()
         self._tray_menu.addAction("Exit", self.exit_app)
         self._tray.setContextMenu(self._tray_menu)
@@ -579,6 +584,10 @@ class ReviewWindow(QMainWindow):
         self._settings_store.save(self._settings)
         self._status.setText(f"Active OCR model: {entry.display_name}")
 
+    def open_about(self) -> None:
+        dialog = AboutDialog(self)
+        dialog.exec()
+
     def open_model_manager(self) -> None:
         if self._ocr.isRunning():
             return
@@ -766,7 +775,8 @@ def main():
     )
     enable_per_monitor_dpi()
     app = QApplication(sys.argv)
-    app.setApplicationName("MathClip")
+    app.setApplicationName(APP_NAME)
+    app.setApplicationVersion(APP_VERSION)
     app.setQuitOnLastWindowClosed(False)
     window = ReviewWindow(app)
     hotkey = CaptureHotkey(window.capture)
