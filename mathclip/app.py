@@ -597,7 +597,7 @@ class ReviewWindow(QMainWindow):
         if self._settings.selected_model_id != self._active_model_id:
             self._settings.selected_model_id = self._active_model_id
             self._settings_store.save(self._settings)
-            self._status.setText(
+            self._set_status(
                 "Saved OCR model was unavailable; switched to Pix2Text MFR 1.5."
             )
         self._sync_controls()
@@ -748,7 +748,9 @@ class ReviewWindow(QMainWindow):
             preprocessing=preprocessing or PreprocessingOptions(),
         )
         if not self._ocr.submit(request):
-            self._status.setText("Wait for the current OCR operation to finish.")
+            self._set_status(
+                "Wait for the current OCR operation to finish.", state="busy"
+            )
             return
         self._sync_controls()
 
@@ -883,7 +885,7 @@ class ReviewWindow(QMainWindow):
         state = self._model_store.status(entry)
         if state not in {ModelState.BUNDLED, ModelState.INSTALLED}:
             self._refresh_model_selector()
-            self._status.setText(
+            self._set_status(
                 f"{entry.display_name} is not installed. "
                 "Use Models… to install it first."
             )
@@ -891,7 +893,7 @@ class ReviewWindow(QMainWindow):
         self._active_model_id = model_id
         self._settings.selected_model_id = model_id
         self._settings_store.save(self._settings)
-        self._status.setText(f"Active OCR model: {entry.display_name}")
+        self._set_status(f"Active OCR model: {entry.display_name}")
 
     def open_about(self) -> None:
         dialog = AboutDialog(self, on_check_updates=self.check_for_updates)
@@ -900,7 +902,7 @@ class ReviewWindow(QMainWindow):
     def check_for_updates(self) -> None:
         if self._update_worker is not None and self._update_worker.isRunning():
             return
-        self._status.setText("Checking for updates…")
+        self._set_status("Checking for updates…", state="busy")
         worker = UpdateCheckWorker(self)
         worker.completed.connect(self._handle_update_result)
         worker.finished.connect(self._clear_update_worker)
@@ -911,7 +913,8 @@ class ReviewWindow(QMainWindow):
         self._update_worker = None
 
     def _handle_update_result(self, result: UpdateCheckResult) -> None:
-        self._status.setText(result.message)
+        status_state = "error" if result.status == UpdateStatus.FAILED else "normal"
+        self._set_status(result.message, state=status_state)
         if result.status == UpdateStatus.UP_TO_DATE:
             QMessageBox.information(self, "Up to date", result.message)
             return
@@ -948,7 +951,7 @@ class ReviewWindow(QMainWindow):
             self._active_model_id = DEFAULT_MODEL_ID
             self._settings.selected_model_id = DEFAULT_MODEL_ID
             self._settings_store.save(self._settings)
-            self._status.setText(
+            self._set_status(
                 "Active model was removed; switched back to Pix2Text MFR 1.5."
             )
         self._refresh_model_selector()
@@ -1040,11 +1043,12 @@ class ReviewWindow(QMainWindow):
         def attempt(remaining):
             write()
             if verify():
-                self._status.setText(success)
+                self._set_status(success, state="success")
                 return
             if remaining == 0:
-                self._status.setText(
-                    "Windows could not write to the clipboard. Try again."
+                self._set_status(
+                    "Windows could not write to the clipboard. Try again.",
+                    state="error",
                 )
                 return
             sequence = _USER32.GetClipboardSequenceNumber()
@@ -1053,12 +1057,13 @@ class ReviewWindow(QMainWindow):
                 if request != self._clipboard_request:
                     return
                 if verify():
-                    self._status.setText(success)
+                    self._set_status(success, state="success")
                 elif sequence == _USER32.GetClipboardSequenceNumber():
                     attempt(remaining - 1)
                 else:
-                    self._status.setText(
-                        "The clipboard changed before copying completed."
+                    self._set_status(
+                        "The clipboard changed before copying completed.",
+                        state="error",
                     )
 
             QTimer.singleShot(65, self, retry)
@@ -1069,7 +1074,7 @@ class ReviewWindow(QMainWindow):
         if not self._preview_available or self._copying_preview:
             return
         self._copying_preview = True
-        self._status.setText("Preparing the formula image…")
+        self._set_status("Preparing the formula image…", state="busy")
         self._sync_controls()
         self._preview.export_image()
 
@@ -1077,7 +1082,7 @@ class ReviewWindow(QMainWindow):
         self._copying_preview = False
         self._sync_controls()
         if error:
-            self._status.setText(error)
+            self._set_status(error, state="error")
             return
         clipboard = self._app.clipboard()
         self._write_clipboard(
@@ -1099,7 +1104,9 @@ class ReviewWindow(QMainWindow):
     def exit_app(self):
         if self._ocr.isRunning():
             self.open_review()
-            self._status.setText("Wait for the current OCR operation before exiting.")
+            self._set_status(
+                "Wait for the current OCR operation before exiting.", state="busy"
+            )
             return
         self._ocr.shutdown()
         self._app.quit()
