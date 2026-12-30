@@ -174,3 +174,21 @@ class ModelCatalogAndStoreTests(unittest.TestCase):
             store = ModelStore(base_dir=Path(tmp))
             with self.assertRaises(ValueError):
                 store.remove(bundled)
+
+    def test_verify_directory_handles_os_error_gracefully(self):
+        from unittest.mock import patch
+
+        payloads = {"model.onnx": b"onnx-bytes"}
+        entry = _make_optional_entry(payloads)
+        with tempfile.TemporaryDirectory() as tmp:
+            store = ModelStore(base_dir=Path(tmp))
+            target = store.model_dir(entry)
+            target.mkdir(parents=True)
+            (target / "model.onnx").write_bytes(b"onnx-bytes")
+
+            with patch(
+                "mathclip.models.store.sha256_file",
+                side_effect=PermissionError("locked by antivirus"),
+            ):
+                self.assertFalse(store.verify_directory(entry, target))
+                self.assertIs(store.status(entry), ModelState.CORRUPTED)

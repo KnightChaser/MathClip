@@ -69,19 +69,22 @@ class ModelStore:
 
     def verify_directory(self, entry: ModelEntry, directory: Path) -> bool:
         validate_model_entry(entry)
-        if not directory.is_dir():
+        try:
+            if not directory.is_dir():
+                return False
+            resolved_dir = directory.resolve()
+            for artifact in entry.files:
+                file_path = (resolved_dir / artifact.filename).resolve()
+                if not file_path.is_relative_to(resolved_dir):
+                    return False
+                if not file_path.is_file():
+                    return False
+                if file_path.stat().st_size != artifact.size:
+                    return False
+                if sha256_file(file_path) != artifact.sha256.lower():
+                    return False
+        except OSError:
             return False
-        resolved_dir = directory.resolve()
-        for artifact in entry.files:
-            file_path = (resolved_dir / artifact.filename).resolve()
-            if not file_path.is_relative_to(resolved_dir):
-                return False
-            if not file_path.is_file():
-                return False
-            if file_path.stat().st_size != artifact.size:
-                return False
-            if sha256_file(file_path) != artifact.sha256.lower():
-                return False
         return True
 
     def status(self, entry: ModelEntry) -> ModelState:
