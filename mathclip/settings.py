@@ -47,14 +47,20 @@ class SettingsStore:
     def save(self, settings: AppSettings) -> None:
         self._path.parent.mkdir(parents=True, exist_ok=True)
         payload = json.dumps(asdict(settings), indent=2)
-        with tempfile.NamedTemporaryFile(
-            "w",
-            encoding="utf-8",
-            dir=self._path.parent,
-            prefix="settings-",
-            suffix=".tmp",
-            delete=False,
-        ) as handle:
-            tmp_path = Path(handle.name)
-            handle.write(payload)
-        tmp_path.replace(self._path)
+        tmp_path: Path | None = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                "w",
+                encoding="utf-8",
+                dir=self._path.parent,
+                prefix="settings-",
+                suffix=".tmp",
+                delete=False,
+            ) as handle:
+                tmp_path = Path(handle.name)
+                handle.write(payload)
+            tmp_path.replace(self._path)
+        except Exception:
+            if tmp_path is not None:
+                tmp_path.unlink(missing_ok=True)
+            raise

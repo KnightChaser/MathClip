@@ -192,3 +192,34 @@ class ModelCatalogAndStoreTests(unittest.TestCase):
             ):
                 self.assertFalse(store.verify_directory(entry, target))
                 self.assertIs(store.status(entry), ModelState.CORRUPTED)
+
+    def test_install_from_staging_restores_previous_version_on_replace_failure(self):
+        from unittest.mock import patch
+
+        payloads = {"model.onnx": b"onnx-bytes"}
+        entry = _make_optional_entry(payloads)
+        with tempfile.TemporaryDirectory() as tmp:
+            store = ModelStore(base_dir=Path(tmp))
+            target = store.model_dir(entry)
+            target.mkdir(parents=True)
+            (target / "model.onnx").write_bytes(b"onnx-bytes")
+
+            staging = Path(tmp) / "staging"
+            staging.mkdir()
+            (staging / "model.onnx").write_bytes(b"onnx-bytes")
+
+            real_replace = Path.replace
+
+            def fail_on_staging(self_path, dst):
+                if self_path == staging:
+                    raise PermissionError("staging locked")
+                return real_replace(self_path, dst)
+
+            with (
+                patch.object(Path, "replace", fail_on_staging),
+                self.assertRaises(PermissionError),
+            ):
+                store.install_from_staging(entry, staging)
+
+            self.assertIs(store.status(entry), ModelState.INSTALLED)
+            self.assertTrue((target / "model.onnx").is_file())

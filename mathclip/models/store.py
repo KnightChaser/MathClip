@@ -117,9 +117,20 @@ class ModelStore:
 
         target = self.model_dir(entry)
         target.parent.mkdir(parents=True, exist_ok=True)
+        backup: Path | None = None
         if target.exists():
-            shutil.rmtree(target)
-        staging_dir.replace(target)
+            backup = target.with_name(f"{target.name}.bak-{os.getpid()}")
+            if backup.exists():
+                shutil.rmtree(backup)
+            target.replace(backup)
+        try:
+            staging_dir.replace(target)
+        except Exception:
+            if backup is not None and backup.exists() and not target.exists():
+                backup.replace(target)
+            raise
+        if backup is not None and backup.exists():
+            shutil.rmtree(backup, ignore_errors=True)
         return target
 
     def remove(self, entry: ModelEntry) -> None:

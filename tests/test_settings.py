@@ -39,3 +39,17 @@ class SettingsAndCatalogRegistryTests(unittest.TestCase):
 
             with self.assertRaises(RuntimeError):
                 registry.create("pp-formulanet-plus-m")
+
+    def test_settings_store_cleans_up_temp_file_on_replace_error(self):
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "settings.json"
+            store = SettingsStore(path)
+            with (
+                patch.object(Path, "replace", side_effect=OSError("disk locked")),
+                self.assertRaises(OSError),
+            ):
+                store.save(AppSettings(theme="dark"))
+
+            self.assertEqual(list(Path(tmp).glob("settings-*.tmp")), [])
