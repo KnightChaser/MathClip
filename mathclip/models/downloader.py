@@ -5,10 +5,10 @@ import tempfile
 import threading
 from collections.abc import Callable
 from pathlib import Path
-from urllib.request import urlopen
 
 from PySide6.QtCore import QThread, Signal
 
+from ..net import open_https
 from .catalog import ModelEntry, validate_model_entry
 from .store import ModelState, ModelStore
 
@@ -26,7 +26,7 @@ def download_model(
     on_progress: Callable[[int, int], None] | None = None,
     on_state: Callable[[ModelState], None] | None = None,
     is_cancelled: Callable[[], bool] | None = None,
-    opener=urlopen,
+    opener=open_https,
     timeout: float = 30.0,
 ) -> Path:
     """Download, verify, and atomically install an optional cataloged model."""

@@ -5,10 +5,11 @@ import re
 from dataclasses import dataclass
 from enum import Enum, auto
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+from urllib.request import Request
 
 from PySide6.QtCore import QThread, Signal
 
+from .net import open_https
 from .version import APP_VERSION, RELEASES_URL, REPOSITORY_URL
 
 LATEST_RELEASE_API = (
@@ -59,7 +60,7 @@ def is_newer_version(latest: str, current: str) -> bool:
 def check_for_updates(
     current_version: str = APP_VERSION,
     *,
-    opener=urlopen,
+    opener=open_https,
     timeout: float = 10.0,
 ) -> UpdateCheckResult:
     """Query GitHub Releases for a newer stable MathClip version."""

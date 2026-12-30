@@ -69,3 +69,13 @@ class UpdaterTests(unittest.TestCase):
 
         failed = check_for_updates("0.2.0", opener=fail_opener)
         self.assertIs(failed.status, UpdateStatus.FAILED)
+
+    def test_create_https_context_enforces_tls_verification(self):
+        import ssl
+
+        from mathclip.net import create_https_context
+
+        ctx = create_https_context()
+        self.assertTrue(ctx.check_hostname)
+        self.assertEqual(ctx.verify_mode, ssl.CERT_REQUIRED)
+        self.assertGreater(ctx.cert_store_stats().get("x509_ca", 0), 0)
