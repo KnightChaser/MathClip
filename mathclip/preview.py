@@ -224,6 +224,7 @@ class FormulaPreview(QWebEngineView):
     image_available = Signal(bool)
     image_ready = Signal(QImage, str)
     zoom_changed = Signal(int)
+    ready_changed = Signal(bool)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -236,6 +237,7 @@ class FormulaPreview(QWebEngineView):
         self._latex = ""
         self._dark = False
         self._ready = False
+        self._load_completed = False
         self._revision = 0
         self._image_revision = None
         self.loadFinished.connect(self._loaded)
@@ -280,13 +282,19 @@ class FormulaPreview(QWebEngineView):
                 return
             self.zoom_changed.emit(pct)
 
+    @property
+    def is_ready(self) -> bool:
+        return self._load_completed
+
     def _loaded(self, ok):
         self._ready = ok
+        self._load_completed = True
         if ok:
             self.page().runJavaScript(f"window.setTheme({json.dumps(self._dark)})")
             self._render()
         else:
             self.error_changed.emit("The local preview could not be loaded.")
+        self.ready_changed.emit(bool(ok))
 
     def _render(self):
         revision = self._revision

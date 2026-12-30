@@ -168,6 +168,96 @@ class ReviewWindowLogicTests(unittest.TestCase):
         )
         self.assertEqual(window._model_display_name("unknown-id"), "unknown-id")
 
+    def test_startup_lock_blocks_capture_and_open_until_finish_startup(self):
+        from mathclip.models import ModelState, load_catalog
+        from mathclip.ocr import DEFAULT_MODEL_ID
+        from mathclip.ui import StartupResult
+
+        window = ReviewWindow.__new__(ReviewWindow)
+        window._startup_ready = False
+        window._selecting = False
+        window._ocr = MagicMock()
+        window._ocr.isRunning.return_value = False
+        window._copying_preview = False
+        window._catalog = load_catalog()
+        window._settings = MagicMock(selected_model_id=DEFAULT_MODEL_ID)
+        window._settings_store = MagicMock()
+        window._refresh_model_selector = MagicMock()
+        window._set_status = MagicMock()
+        window._sync_controls = MagicMock()
+        window._tray = MagicMock()
+        central = MagicMock()
+        window.centralWidget = MagicMock(return_value=central)
+        window.showNormal = MagicMock()
+        window.raise_ = MagicMock()
+        window.activateWindow = MagicMock()
+        window.hide = MagicMock()
+
+        window.capture()
+        window.open_review()
+        window.hide.assert_not_called()
+        window.showNormal.assert_not_called()
+
+        result = StartupResult(
+            active_model_id=DEFAULT_MODEL_ID,
+            model_states={DEFAULT_MODEL_ID: ModelState.BUNDLED},
+            fallback_occurred=False,
+            preload_error=None,
+        )
+        window.finish_startup(result)
+
+        self.assertTrue(window._startup_ready)
+        central.setEnabled.assert_called_once_with(True)
+        window._tray.show.assert_called_once()
+        window.open_review()
+        window.showNormal.assert_called_once()
+
+    def test_startup_worker_verifies_models_and_preloads_engine(self):
+        from mathclip.models import ModelState, load_catalog
+        from mathclip.ocr import DEFAULT_MODEL_ID
+        from mathclip.ui import StartupWorker
+
+        catalog = load_catalog()
+        store = MagicMock()
+        store.quick_status.side_effect = lambda e: (
+            ModelState.BUNDLED if e.bundled else ModelState.NOT_INSTALLED
+        )
+
+        def fake_status(entry, *, on_chunk=None):
+            if on_chunk is not None:
+                on_chunk(entry.total_size)
+            return ModelState.BUNDLED
+
+        store.status.side_effect = fake_status
+        engine_manager = MagicMock()
+
+        worker = StartupWorker.__new__(StartupWorker)
+        worker._catalog = catalog
+        worker._store = store
+        worker._engine_manager = engine_manager
+        worker._requested_model_id = DEFAULT_MODEL_ID
+        worker._default_model_id = DEFAULT_MODEL_ID
+        progress_events = []
+        completed_events = []
+        worker.progress = MagicMock()
+        worker.progress.emit.side_effect = lambda pct, msg: progress_events.append(
+            (pct, msg)
+        )
+        worker.completed = MagicMock()
+        worker.completed.emit.side_effect = completed_events.append
+
+        worker.run()
+
+        engine_manager.get_engine.assert_called_once_with(DEFAULT_MODEL_ID)
+        self.assertEqual(len(completed_events), 1)
+        result = completed_events[0]
+        self.assertEqual(result.active_model_id, DEFAULT_MODEL_ID)
+        self.assertFalse(result.fallback_occurred)
+        self.assertIsNone(result.preload_error)
+        percentages = [pct for pct, _ in progress_events]
+        self.assertEqual(percentages, sorted(percentages))
+        self.assertGreaterEqual(percentages[-1], 90)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -52,6 +52,9 @@ from .ui import (
     AdjustmentsDialog,
     ModelManagerDialog,
     OriginalImageView,
+    StartupLoadingWindow,
+    StartupResult,
+    StartupWorker,
     apply_theme,
     build_comparison_panel,
     toolbar_separator,
@@ -79,9 +82,10 @@ class CaptureHotkey(QAbstractNativeEventFilter):
 
 
 class ReviewWindow(QMainWindow):
-    def __init__(self, app):
+    def __init__(self, app, *, defer_startup: bool = False):
         super().__init__()
         self._app = app
+        self._startup_ready = not defer_startup
         self._selecting = False
         self._was_visible = False
         self._captured_image = None
@@ -90,7 +94,7 @@ class ReviewWindow(QMainWindow):
         self._model_store = ModelStore()
         self._settings_store = SettingsStore()
         self._settings = self._settings_store.load()
-        self._active_model_id = self._resolve_initial_model_id()
+        self._active_model_id = self._resolve_initial_model_id(quick=defer_startup)
         self._last_preprocessing = PreprocessingOptions()
         self._raw = ""
         self._preview_available = False
@@ -288,21 +292,54 @@ class ReviewWindow(QMainWindow):
         self._tray_menu.addAction("Exit", self.exit_app)
         self._tray.setContextMenu(self._tray_menu)
         self._tray.activated.connect(self._tray_activated)
-        self._tray.show()
         self._update_worker: UpdateCheckWorker | None = None
         self._apply_current_theme()
-        self._refresh_model_selector()
+        self._refresh_model_selector(quick=defer_startup)
+        if defer_startup:
+            self.centralWidget().setEnabled(False)
+        else:
+            self._tray.show()
+            if self._settings.selected_model_id != self._active_model_id:
+                self._settings.selected_model_id = self._active_model_id
+                self._settings_store.save(self._settings)
+                fallback_name = self._model_display_name(self._active_model_id)
+                self._set_status(
+                    f"Saved OCR model was unavailable; switched to {fallback_name}."
+                )
+        self._sync_controls()
+
+    def finish_startup(self, result: StartupResult) -> None:
+        self._startup_ready = True
+        self._active_model_id = result.active_model_id
         if self._settings.selected_model_id != self._active_model_id:
             self._settings.selected_model_id = self._active_model_id
             self._settings_store.save(self._settings)
+        self._refresh_model_selector(states=result.model_states)
+        if result.preload_error:
+            self._set_status(
+                "OCR model preload failed",
+                state="error",
+                tooltip=result.preload_error,
+            )
+        elif result.fallback_occurred:
             fallback_name = self._model_display_name(self._active_model_id)
             self._set_status(
                 f"Saved OCR model was unavailable; switched to {fallback_name}."
             )
+        else:
+            active_name = self._model_display_name(self._active_model_id)
+            self._set_status(f"Ready · {active_name}")
+        self.centralWidget().setEnabled(True)
         self._sync_controls()
+        self._tray.show()
 
     def capture(self):
-        if self._selecting or self._ocr.isRunning() or self._copying_preview:
+        if (
+            not self._startup_ready
+            or self._selecting
+            or self._ocr.isRunning()
+            or self._copying_preview
+        ):
             return
         self._selecting = True
         self._was_visible = self.isVisible()
@@ -469,24 +506,36 @@ class ReviewWindow(QMainWindow):
         entry = next((e for e in self._catalog if e.model_id == model_id), None)
         return entry.display_name if entry is not None else model_id
 
-    def _resolve_initial_model_id(self) -> str:
+    def _resolve_initial_model_id(self, *, quick: bool = False) -> str:
         candidate = self._settings.selected_model_id
         for entry in self._catalog:
             if entry.model_id == candidate:
-                if self._model_store.status(entry) in {
-                    ModelState.BUNDLED,
-                    ModelState.INSTALLED,
-                }:
+                state = (
+                    self._model_store.quick_status(entry)
+                    if quick
+                    else self._model_store.status(entry)
+                )
+                if state in {ModelState.BUNDLED, ModelState.INSTALLED}:
                     return candidate
                 break
         return DEFAULT_MODEL_ID
 
-    def _refresh_model_selector(self) -> None:
+    def _refresh_model_selector(
+        self,
+        *,
+        quick: bool = False,
+        states: dict[str, ModelState] | None = None,
+    ) -> None:
         self._model_selector.blockSignals(True)
         self._model_selector.clear()
         selected_index = 0
         for idx, entry in enumerate(self._catalog):
-            state = self._model_store.status(entry)
+            if states is not None and entry.model_id in states:
+                state = states[entry.model_id]
+            elif quick:
+                state = self._model_store.quick_status(entry)
+            else:
+                state = self._model_store.status(entry)
             suffix = (
                 "Bundled"
                 if state == ModelState.BUNDLED
@@ -731,7 +780,7 @@ class ReviewWindow(QMainWindow):
             self.open_review()
 
     def open_review(self):
-        if not self._selecting:
+        if self._startup_ready and not self._selecting:
             self.showNormal()
             self.raise_()
             self.activateWindow()
@@ -771,6 +820,18 @@ class ReviewWindow(QMainWindow):
         self._app.quit()
 
 
+def _close_pyinstaller_splash() -> None:
+    """Close the PyInstaller native splash screen if running in a frozen build."""
+    try:
+        import pyi_splash  # type: ignore[import-not-found]
+    except ImportError:
+        return
+    try:
+        pyi_splash.close()
+    except Exception:
+        pass
+
+
 def main():
     # Identify MathClip to the Windows shell before creating a window.
     ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(
@@ -781,17 +842,65 @@ def main():
     app.setApplicationName(APP_NAME)
     app.setApplicationVersion(APP_VERSION)
     app.setQuitOnLastWindowClosed(False)
-    window = ReviewWindow(app)
+
+    icon = QIcon(str(Path(__file__).with_name("assets") / "mathclip.ico"))
+    app.setWindowIcon(icon)
+    initial_settings = SettingsStore().load()
+    apply_theme(app, initial_settings.theme)
+
+    loading = StartupLoadingWindow(icon)
+    loading.show()
+    app.processEvents()
+    _close_pyinstaller_splash()
+
+    window = ReviewWindow(app, defer_startup=True)
     hotkey = CaptureHotkey(window.capture)
     app.installNativeEventFilter(hotkey)
     modifiers = 0x0001 | 0x0002 | 0x4000  # Alt, Control, and no auto-repeat.
     handle = wintypes.HWND(int(window.winId()))
-    registered = _USER32.RegisterHotKey(handle, _HOTKEY, modifiers, ord("M"))
-    window.set_hotkey_available(bool(registered))
-    window.open_review()
+    registered = False
+    finalized = False
+    startup_result: StartupResult | None = None
+
+    def finalize_startup() -> None:
+        nonlocal finalized, registered
+        if finalized or startup_result is None:
+            return
+        finalized = True
+        loading.set_progress(100, "Ready")
+        window.finish_startup(startup_result)
+        registered = bool(_USER32.RegisterHotKey(handle, _HOTKEY, modifiers, ord("M")))
+        window.set_hotkey_available(registered)
+        loading.finish_and_close()
+        window.open_review()
+
+    def on_startup_completed(result: StartupResult) -> None:
+        nonlocal startup_result
+        startup_result = result
+        if window._preview.is_ready:
+            finalize_startup()
+            return
+        loading.set_progress(95, "Preparing formula preview…")
+        window._preview.ready_changed.connect(lambda _ok: finalize_startup())
+        QTimer.singleShot(5000, finalize_startup)
+
+    startup_worker = StartupWorker(
+        window._catalog,
+        window._model_store,
+        window._engine_manager,
+        window._settings.selected_model_id,
+        DEFAULT_MODEL_ID,
+        parent=window,
+    )
+    startup_worker.progress.connect(loading.set_progress)
+    startup_worker.completed.connect(on_startup_completed)
+    startup_worker.start()
+
     try:
         return app.exec()
     finally:
+        if startup_worker.isRunning():
+            startup_worker.wait(5000)
         if registered:
             _USER32.UnregisterHotKey(handle, _HOTKEY)
         app.removeNativeEventFilter(hotkey)
