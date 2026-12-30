@@ -24,9 +24,22 @@ a = Analysis(
     excludes=["torch", "transformers"],
 )
 pyz = PYZ(a.pure)
+splash = Splash(
+    str(root / "mathclip" / "assets" / "splash.png"),
+    binaries=a.binaries,
+    datas=a.datas,
+    text_pos=(96, 98),
+    text_size=10,
+    text_color="#94a3b8",
+    text_default="Starting MathClip...",
+    minify_script=True,
+    always_on_top=True,
+)
 exe = EXE(
     pyz,
     a.scripts,
+    splash,
+    splash.binaries,
     a.binaries,
     a.datas,
     name="MathClip",
