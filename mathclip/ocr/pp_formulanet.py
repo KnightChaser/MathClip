@@ -1,5 +1,7 @@
 """Optional PP-FormulaNet_plus-M ONNX inference engine."""
 
+import json
+import re
 from pathlib import Path
 
 import numpy as np
@@ -22,12 +24,41 @@ _SPECIAL_TOKENS = {
 }
 
 
+_YAML_ESCAPE = re.compile(
+    r'\\(?:(["\\/bfnrt0])|x([0-9a-fA-F]{2})|u([0-9a-fA-F]{4})|U([0-9a-fA-F]{8}))'
+)
+_YAML_SIMPLE_ESCAPES = {
+    '"': '"',
+    "\\": "\\",
+    "/": "/",
+    "b": "\b",
+    "f": "\f",
+    "n": "\n",
+    "r": "\r",
+    "t": "\t",
+    "0": "\0",
+}
+
+
 def _unquote_yaml_scalar(raw: str) -> str:
     text = raw.strip()
     if len(text) >= 2 and text[0] == "'" and text[-1] == "'":
         return text[1:-1].replace("''", "'")
     if len(text) >= 2 and text[0] == '"' and text[-1] == '"':
-        return bytes(text[1:-1], "utf-8").decode("unicode_escape")
+        try:
+            decoded = json.loads(text)
+            if isinstance(decoded, str):
+                return decoded
+        except ValueError:
+            pass
+
+        def _replace(match: re.Match[str]) -> str:
+            if match.group(1) is not None:
+                return _YAML_SIMPLE_ESCAPES[match.group(1)]
+            codepoint = match.group(2) or match.group(3) or match.group(4)
+            return chr(int(codepoint, 16))
+
+        return _YAML_ESCAPE.sub(_replace, text[1:-1])
     return text
 
 

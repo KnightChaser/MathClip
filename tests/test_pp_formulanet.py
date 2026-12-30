@@ -60,6 +60,25 @@ PostProcess:
             decoded = decode_pp_formulanet_tokens([0, 10, 11, 12, 2, 10], vocab)
             self.assertEqual(decoded, "x + y")
 
+    def test_load_vocab_preserves_utf8_in_double_quoted_scalars(self):
+        yml = """\
+PostProcess:
+  character_dict:
+    fast_tokenizer_file:
+      model:
+        vocab:
+          "▁α": 20
+          "Ġ\\\\frac": 21
+          "\\x20": 22
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = Path(tmp) / "PP-FormulaNet_plus-M_inference.yml"
+            cfg.write_text(yml, "utf-8")
+            vocab = load_pp_formulanet_vocab(cfg)
+            self.assertEqual(vocab[20], "▁α")
+            self.assertEqual(vocab[21], "Ġ\\frac")
+            self.assertEqual(vocab[22], " ")
+
     def test_preprocess_shape_and_dtype(self):
         tensor = preprocess_pp_formulanet(Image.new("RGB", (120, 40), (255, 255, 255)))
         self.assertEqual(tensor.shape, (1, 1, 384, 384))
