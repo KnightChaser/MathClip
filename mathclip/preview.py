@@ -93,6 +93,7 @@ window.applyTransform = () => {
   if (!size || size[0] <= 0 || size[1] <= 0) {
     formula.style.transform = "";
     stage.style.cursor = "default";
+    document.title = "zoom:100";
     return 100;
   }
   const scaledW = size[0] * window.zoomState.scale;
@@ -106,7 +107,9 @@ window.applyTransform = () => {
     `scale(${window.zoomState.scale})`;
   const pannable = maxPanX > 1 || maxPanY > 1;
   stage.style.cursor = pannable ? "grab" : "default";
-  return Math.round(window.zoomState.scale * 100);
+  const pct = Math.round(window.zoomState.scale * 100);
+  document.title = `zoom:${pct}`;
+  return pct;
 };
 window.applyFitScale = () => {
   const stage = document.getElementById("stage");
@@ -135,7 +138,8 @@ window.setZoomMode = (mode, scale) => {
   if (window.zoomState.mode === "manual") {
     window.zoomState.scale = Math.max(0.25, Math.min(4.0, scale || 1.0));
   }
-  return window.applyFitScale(), window.applyTransform();
+  window.applyFitScale();
+  return Math.round(window.zoomState.scale * 100);
 };
 window.zoomBy = (factor) => {
   window.zoomState.mode = "manual";
@@ -235,6 +239,7 @@ class FormulaPreview(QWebEngineView):
         self._revision = 0
         self._image_revision = None
         self.loadFinished.connect(self._loaded)
+        self.titleChanged.connect(self._on_title_changed)
         base = QUrl.fromLocalFile(str(vendor_path("katex", "index.html")))
         self.setHtml(_HTML, base)
 
@@ -266,6 +271,14 @@ class FormulaPreview(QWebEngineView):
     def _emit_zoom(self, pct):
         if isinstance(pct, (int, float)):
             self.zoom_changed.emit(int(round(pct)))
+
+    def _on_title_changed(self, title: str):
+        if title.startswith("zoom:"):
+            try:
+                pct = int(title.removeprefix("zoom:"))
+            except ValueError:
+                return
+            self.zoom_changed.emit(pct)
 
     def _loaded(self, ok):
         self._ready = ok

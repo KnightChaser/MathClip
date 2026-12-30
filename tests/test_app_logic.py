@@ -100,6 +100,21 @@ class ReviewWindowLogicTests(unittest.TestCase):
         window.exit_app.assert_called_once()
         window._app.quit.assert_not_called()
 
+    def test_preview_title_change_emits_zoom_percentage(self):
+        from mathclip.preview import FormulaPreview
+
+        preview = FormulaPreview.__new__(FormulaPreview)
+        emitted = []
+        preview.zoom_changed = MagicMock()
+        preview.zoom_changed.emit.side_effect = emitted.append
+
+        preview._on_title_changed("zoom:132")
+        preview._on_title_changed("ignored")
+        preview._on_title_changed("zoom:bad")
+        preview._on_title_changed("zoom:85")
+
+        self.assertEqual(emitted, [132, 85])
+
 
 if __name__ == "__main__":
     unittest.main()
