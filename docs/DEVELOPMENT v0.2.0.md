@@ -138,11 +138,9 @@ from PIL import Image
 class OCREngine(Protocol):
     model_id: str
 
-    def recognize(self, image: Image.Image) -> str:
-        ...
+    def recognize(self, image: Image.Image) -> str: ...
 
-    def close(self) -> None:
-        ...
+    def close(self) -> None: ...
 ```
 
 Adapt the exact interface to the existing codebase when necessary.
