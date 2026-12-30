@@ -684,7 +684,12 @@ class ReviewWindow(QMainWindow):
         except Exception as error:
             self._selector.cancel()
             self._selecting = False
-            self._failed(f"Screen capture failed. {error}")
+            self._set_status(
+                "Screen capture failed",
+                state="error",
+                tooltip=f"Screen capture failed. {error}",
+            )
+            self.open_review()
 
     def _set_status(
         self, message: str, *, state: str = "normal", tooltip: str = ""
