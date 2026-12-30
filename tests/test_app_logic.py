@@ -43,6 +43,63 @@ class ReviewWindowLogicTests(unittest.TestCase):
         source = inspect.getsource(ReviewWindow)
         self.assertEqual(source.count("self._status.setText("), 1)
 
+    def test_exit_app_waits_for_running_update_worker(self):
+        window = ReviewWindow.__new__(ReviewWindow)
+        window._ocr = MagicMock()
+        window._ocr.isRunning.return_value = False
+        window._update_worker = MagicMock()
+        window._update_worker.isRunning.return_value = True
+        window._app = MagicMock()
+        window._set_status = MagicMock()
+        window.open_review = MagicMock()
+
+        window.exit_app()
+
+        window._update_worker.wait.assert_called_once_with(200)
+        window._ocr.shutdown.assert_not_called()
+        window._app.quit.assert_not_called()
+        window._set_status.assert_called_once_with(
+            "Wait for the update check to finish before exiting.",
+            state="busy",
+        )
+
+    def test_close_event_without_tray_shuts_down_and_quits_when_idle(self):
+        from unittest.mock import patch
+
+        window = ReviewWindow.__new__(ReviewWindow)
+        window._tray = MagicMock()
+        window._tray.isVisible.return_value = False
+        window._ocr = MagicMock()
+        window._ocr.isRunning.return_value = False
+        window._update_worker = None
+        window._app = MagicMock()
+        event = MagicMock()
+
+        with patch("PySide6.QtWidgets.QMainWindow.closeEvent") as super_close:
+            window.closeEvent(event)
+
+        window._ocr.shutdown.assert_called_once()
+        super_close.assert_called_once_with(event)
+        window._app.quit.assert_called_once()
+        event.ignore.assert_not_called()
+
+    def test_close_event_without_tray_blocks_when_ocr_running(self):
+        window = ReviewWindow.__new__(ReviewWindow)
+        window._tray = MagicMock()
+        window._tray.isVisible.return_value = False
+        window._ocr = MagicMock()
+        window._ocr.isRunning.return_value = True
+        window._update_worker = None
+        window._app = MagicMock()
+        window.exit_app = MagicMock()
+        event = MagicMock()
+
+        window.closeEvent(event)
+
+        event.ignore.assert_called_once()
+        window.exit_app.assert_called_once()
+        window._app.quit.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1108,6 +1108,15 @@ class ReviewWindow(QMainWindow):
                 "Wait for the current OCR operation before exiting.", state="busy"
             )
             return
+        if self._update_worker is not None and self._update_worker.isRunning():
+            self._update_worker.wait(200)
+            if self._update_worker.isRunning():
+                self.open_review()
+                self._set_status(
+                    "Wait for the update check to finish before exiting.",
+                    state="busy",
+                )
+                return
         self._ocr.shutdown()
         self._app.quit()
 
@@ -1115,8 +1124,16 @@ class ReviewWindow(QMainWindow):
         if self._tray.isVisible():
             event.ignore()
             self.hide()
-        else:
-            super().closeEvent(event)
+            return
+        if self._ocr.isRunning() or (
+            self._update_worker is not None and self._update_worker.isRunning()
+        ):
+            event.ignore()
+            self.exit_app()
+            return
+        self._ocr.shutdown()
+        super().closeEvent(event)
+        self._app.quit()
 
 
 def main():
