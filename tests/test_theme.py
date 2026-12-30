@@ -20,3 +20,7 @@ class ThemeTests(unittest.TestCase):
         self.assertIn("QWidget#originalView", dark)
         self.assertNotIn("QLabel#originalView", light)
         self.assertNotIn("QLabel#originalView", dark)
+        self.assertIn("QComboBox QAbstractItemView", light)
+        self.assertIn("QComboBox QAbstractItemView", dark)
+        self.assertNotIn("$", light)
+        self.assertNotIn("$", dark)
