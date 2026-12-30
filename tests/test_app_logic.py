@@ -115,6 +115,20 @@ class ReviewWindowLogicTests(unittest.TestCase):
 
         self.assertEqual(emitted, [132, 85])
 
+    def test_edit_changed_debounces_without_clearing_preview_immediately(self):
+        window = ReviewWindow.__new__(ReviewWindow)
+        window._preview = MagicMock()
+        window._preview_available = True
+        window._preview_timer = MagicMock()
+        window._sync_controls = MagicMock()
+
+        window._edit_changed()
+
+        self.assertFalse(window._preview_available)
+        window._preview.show_formula.assert_not_called()
+        window._preview_timer.start.assert_called_once()
+        window._sync_controls.assert_called_once()
+
 
 if __name__ == "__main__":
     unittest.main()

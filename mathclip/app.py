@@ -980,7 +980,7 @@ class ReviewWindow(QMainWindow):
         self._sync_controls()
 
     def _edit_changed(self):
-        self._preview.show_formula("")
+        self._preview_available = False
         self._preview_timer.start()
         self._sync_controls()
 
