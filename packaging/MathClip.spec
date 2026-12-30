@@ -28,10 +28,10 @@ splash = Splash(
     str(root / "mathclip" / "assets" / "splash.png"),
     binaries=a.binaries,
     datas=a.datas,
-    text_pos=(96, 98),
-    text_size=10,
+    text_pos=(24, 134),
+    text_size=8,
     text_color="#94a3b8",
-    text_default="Starting MathClip...",
+    text_default="Extracting runtime files...",
     minify_script=True,
     always_on_top=True,
 )

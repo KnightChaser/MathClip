@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QProgressBar,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -42,49 +43,55 @@ class StartupLoadingWindow(QWidget):
         self._closable = False
         self.setWindowTitle(f"Starting {APP_NAME}")
         self.setWindowIcon(icon)
-        self.setFixedSize(410, 156)
+        self.setFixedSize(480, 168)
 
         card = QFrame(self)
         card.setObjectName("modelCard")
 
         icon_label = QLabel(card)
-        icon_label.setPixmap(icon.pixmap(44, 44))
-        icon_label.setFixedSize(48, 48)
+        icon_label.setPixmap(icon.pixmap(48, 48))
+        icon_label.setFixedSize(52, 52)
 
         title = QLabel(APP_NAME, card)
         title.setObjectName("sectionHeading")
+        title.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         version = QLabel(f"v{APP_VERSION}", card)
         version.setObjectName("statusBadge")
+        version.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
 
         title_row = QHBoxLayout()
         title_row.setSpacing(8)
-        title_row.addWidget(title)
-        title_row.addWidget(version)
+        title_row.addWidget(title, 0, Qt.AlignmentFlag.AlignVCenter)
+        title_row.addWidget(version, 0, Qt.AlignmentFlag.AlignVCenter)
         title_row.addStretch()
+
+        subtitle = QLabel("Loading components…", card)
 
         self._message = QLabel("Starting MathClip…", card)
         self._message.setObjectName("secondaryText")
-        self._message.setWordWrap(True)
+        self._message.setWordWrap(False)
 
         text_col = QVBoxLayout()
-        text_col.setSpacing(4)
+        text_col.setSpacing(3)
         text_col.addLayout(title_row)
+        text_col.addWidget(subtitle)
         text_col.addWidget(self._message)
+        text_col.addStretch()
 
         top = QHBoxLayout()
-        top.setSpacing(12)
-        top.addWidget(icon_label)
+        top.setSpacing(14)
+        top.addWidget(icon_label, 0, Qt.AlignmentFlag.AlignTop)
         top.addLayout(text_col, 1)
 
         self._progress = QProgressBar(card)
         self._progress.setRange(0, 100)
         self._progress.setValue(0)
         self._progress.setTextVisible(True)
-        self._progress.setFixedHeight(18)
+        self._progress.setFixedHeight(20)
 
         card_layout = QVBoxLayout(card)
-        card_layout.setContentsMargins(18, 16, 18, 16)
-        card_layout.setSpacing(14)
+        card_layout.setContentsMargins(20, 18, 20, 18)
+        card_layout.setSpacing(12)
         card_layout.addLayout(top)
         card_layout.addWidget(self._progress)
 
@@ -107,7 +114,11 @@ class StartupLoadingWindow(QWidget):
     def set_progress(self, percent: int, message: str) -> None:
         clamped = max(0, min(100, int(percent)))
         self._progress.setValue(clamped)
-        self._message.setText(message)
+        avail = max(240, self._message.width() or 360)
+        elided = self._message.fontMetrics().elidedText(
+            message, Qt.TextElideMode.ElideRight, avail
+        )
+        self._message.setText(elided)
 
     def finish_and_close(self) -> None:
         self._closable = True
