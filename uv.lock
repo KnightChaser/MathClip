@@ -152,7 +152,7 @@ wheels = [
 
 [[package]]
 name = "mathclip"
-version = "0.2.2"
+version = "0.2.3"
 source = { virtual = "." }
 dependencies = [
     { name = "numpy", marker = "platform_machine == 'AMD64' and sys_platform == 'win32'" },
