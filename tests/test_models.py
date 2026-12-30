@@ -223,3 +223,41 @@ class ModelCatalogAndStoreTests(unittest.TestCase):
 
             self.assertIs(store.status(entry), ModelState.INSTALLED)
             self.assertTrue((target / "model.onnx").is_file())
+
+    def test_quick_status_and_hash_cache_reuse_and_invalidation(self):
+        from unittest.mock import patch
+
+        from mathclip.models import store as store_mod
+
+        payloads = {"model.onnx": b"0123456789"}
+        entry = _make_optional_entry(payloads)
+        with tempfile.TemporaryDirectory() as tmp:
+            store = ModelStore(base_dir=Path(tmp))
+            self.assertIs(store.quick_status(entry), ModelState.NOT_INSTALLED)
+
+            target = store.model_dir(entry)
+            target.mkdir(parents=True)
+            model_file = target / "model.onnx"
+            model_file.write_bytes(b"0123456789")
+
+            self.assertIs(store.quick_status(entry), ModelState.INSTALLED)
+
+            chunks: list[int] = []
+            with patch(
+                "mathclip.models.store.sha256_file",
+                wraps=store_mod.sha256_file,
+            ) as mock_hash:
+                self.assertIs(
+                    store.status(entry, on_chunk=chunks.append), ModelState.INSTALLED
+                )
+                self.assertEqual(mock_hash.call_count, 1)
+                self.assertEqual(sum(chunks), 10)
+
+                # Second status call must reuse the cache without re-hashing.
+                self.assertIs(store.status(entry), ModelState.INSTALLED)
+                self.assertEqual(mock_hash.call_count, 1)
+
+                # Modifying the file size invalidates the cache immediately.
+                model_file.write_bytes(b"corrupted-longer")
+                self.assertIs(store.quick_status(entry), ModelState.CORRUPTED)
+                self.assertIs(store.status(entry), ModelState.CORRUPTED)

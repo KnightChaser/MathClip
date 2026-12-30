@@ -1,9 +1,14 @@
 """Deterministic Pillow-based image preprocessing for OCR retry."""
 
-from dataclasses import dataclass
+from __future__ import annotations
 
-import numpy as np
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
 from PIL import Image, ImageEnhance, ImageOps
+
+if TYPE_CHECKING:
+    import numpy as np
 
 
 @dataclass(frozen=True)
@@ -55,6 +60,8 @@ def _to_rgb(image: Image.Image) -> Image.Image:
 
 def _border_pixels(array: np.ndarray) -> np.ndarray:
     """Return the 1-px outer border pixels of a 2D or 3D image array."""
+    import numpy as np
+
     if array.shape[0] <= 2 or array.shape[1] <= 2:
         return array.reshape(-1, *array.shape[2:])
     top = array[0, :]
@@ -66,6 +73,8 @@ def _border_pixels(array: np.ndarray) -> np.ndarray:
 
 def _auto_crop(image: Image.Image) -> Image.Image:
     """Crop uniform outer margins without clipping low-contrast or dark-mode math."""
+    import numpy as np
+
     gray = np.asarray(ImageOps.grayscale(image), dtype=np.uint8)
     if gray.size == 0:
         return image
@@ -122,6 +131,8 @@ def preprocess_image(
     if opts.auto_crop:
         result = _auto_crop(result)
     if opts.padding > 0:
+        import numpy as np
+
         border = _border_pixels(np.asarray(result, dtype=np.uint8))
         fill = tuple(int(v) for v in np.median(border, axis=0))
         result = ImageOps.expand(result, border=opts.padding, fill=fill)

@@ -86,3 +86,19 @@ class OCRArchitectureTests(unittest.TestCase):
         self.assertEqual(manager.active_model_id, "failing")
         manager.close()
         self.assertTrue(engine.closed)
+
+    def test_importing_ocr_package_does_not_eagerly_import_numpy(self):
+        import subprocess
+        import sys
+
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                "import sys, mathclip.ocr; assert 'numpy' not in sys.modules",
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, msg=result.stderr)

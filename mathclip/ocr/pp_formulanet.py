@@ -1,13 +1,18 @@
 """Optional PP-FormulaNet_plus-M ONNX inference engine."""
 
+from __future__ import annotations
+
 import json
 import re
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-import numpy as np
 from PIL import Image, ImageOps
 
 from .base import create_cpu_session, vendor_path
+
+if TYPE_CHECKING:
+    import numpy as np
 
 PP_FORMULANET_MODEL_ID = "pp-formulanet-plus-m"
 _INPUT_SIZE = 384
@@ -113,6 +118,8 @@ def load_pp_formulanet_vocab(config_path: Path) -> dict[int, str]:
 
 def _crop_margins(gray: Image.Image) -> Image.Image:
     """Crop uniform outer margins using UniMERNet's normalized threshold (< 200)."""
+    import numpy as np
+
     arr = np.asarray(gray, dtype=np.float32)
     if arr.size == 0:
         return gray
@@ -130,6 +137,8 @@ def _crop_margins(gray: Image.Image) -> Image.Image:
 
 def preprocess_pp_formulanet(image: Image.Image) -> np.ndarray:
     """Crop margins, resize to 384x384, pad with raw black, and normalize."""
+    import numpy as np
+
     gray = ImageOps.grayscale(image)
     cropped = _crop_margins(gray)
     contained = ImageOps.contain(
