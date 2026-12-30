@@ -32,7 +32,7 @@ def download_model(
     """Download, verify, and atomically install an optional cataloged model."""
     validate_model_entry(entry)
     if entry.bundled:
-        raise ValueError("The bundled default model does not require downloading.")
+        raise ValueError("Bundled models do not require downloading.")
     if not store.has_enough_disk_space(entry.total_size):
         raise OSError("Insufficient disk space to download the selected model.")
 

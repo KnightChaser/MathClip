@@ -156,6 +156,18 @@ class ReviewWindowLogicTests(unittest.TestCase):
 
         row["status"].setText.assert_called_with("Verifying…")
 
+    def test_model_display_name_resolves_from_catalog_with_fallback(self):
+        from mathclip.models import load_catalog
+        from mathclip.ocr import DEFAULT_MODEL_ID
+
+        window = ReviewWindow.__new__(ReviewWindow)
+        window._catalog = load_catalog()
+
+        self.assertEqual(
+            window._model_display_name(DEFAULT_MODEL_ID), "Pix2Text MFR 1.5"
+        )
+        self.assertEqual(window._model_display_name("unknown-id"), "unknown-id")
+
 
 if __name__ == "__main__":
     unittest.main()

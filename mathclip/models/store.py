@@ -111,7 +111,7 @@ class ModelStore:
 
     def install_from_staging(self, entry: ModelEntry, staging_dir: Path) -> Path:
         if entry.bundled:
-            raise ValueError("The bundled default model cannot be reinstalled.")
+            raise ValueError("Bundled models cannot be reinstalled.")
         if not self.verify_directory(entry, staging_dir):
             raise ValueError(f"Model verification failed for {entry.model_id}.")
 
@@ -135,7 +135,7 @@ class ModelStore:
 
     def remove(self, entry: ModelEntry) -> None:
         if entry.bundled:
-            raise ValueError("The bundled default model cannot be removed.")
+            raise ValueError("Bundled models cannot be removed.")
         validate_model_entry(entry)
         model_root = (self.models_root / entry.model_id).resolve()
         if not model_root.is_relative_to(self.models_root.resolve()):

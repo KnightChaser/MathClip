@@ -295,8 +295,9 @@ class ReviewWindow(QMainWindow):
         if self._settings.selected_model_id != self._active_model_id:
             self._settings.selected_model_id = self._active_model_id
             self._settings_store.save(self._settings)
+            fallback_name = self._model_display_name(self._active_model_id)
             self._set_status(
-                "Saved OCR model was unavailable; switched to Pix2Text MFR 1.5."
+                f"Saved OCR model was unavailable; switched to {fallback_name}."
             )
         self._sync_controls()
 
@@ -464,6 +465,10 @@ class ReviewWindow(QMainWindow):
         self._settings_store.save(self._settings)
         self._apply_current_theme()
 
+    def _model_display_name(self, model_id: str) -> str:
+        entry = next((e for e in self._catalog if e.model_id == model_id), None)
+        return entry.display_name if entry is not None else model_id
+
     def _resolve_initial_model_id(self) -> str:
         candidate = self._settings.selected_model_id
         for entry in self._catalog:
@@ -580,8 +585,9 @@ class ReviewWindow(QMainWindow):
             self._active_model_id = DEFAULT_MODEL_ID
             self._settings.selected_model_id = DEFAULT_MODEL_ID
             self._settings_store.save(self._settings)
+            default_name = self._model_display_name(DEFAULT_MODEL_ID)
             self._set_status(
-                "Active model was removed; switched back to Pix2Text MFR 1.5."
+                f"Active model was removed; switched back to {default_name}."
             )
         self._refresh_model_selector()
 
