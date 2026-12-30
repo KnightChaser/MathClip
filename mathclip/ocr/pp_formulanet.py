@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageOps
 
-from .base import vendor_path
+from .base import create_cpu_session, vendor_path
 
 PP_FORMULANET_MODEL_ID = "pp-formulanet-plus-m"
 _INPUT_SIZE = 384
@@ -167,17 +167,8 @@ class PPFormulaNetEngine:
     model_id = PP_FORMULANET_MODEL_ID
 
     def __init__(self, model_dir: Path | None = None) -> None:
-        import onnxruntime as ort
-
         root = model_dir or vendor_path("pp_formulanet_plus_m")
-        options = ort.SessionOptions()
-        options.intra_op_num_threads = 4
-        options.inter_op_num_threads = 1
-        self._session = ort.InferenceSession(
-            str(root / "PP-FormulaNet_plus-M.onnx"),
-            options,
-            providers=["CPUExecutionProvider"],
-        )
+        self._session = create_cpu_session(root / "PP-FormulaNet_plus-M.onnx")
         self._input_name = self._session.get_inputs()[0].name
         self._vocab = load_pp_formulanet_vocab(
             root / "PP-FormulaNet_plus-M_inference.yml"

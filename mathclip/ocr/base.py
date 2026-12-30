@@ -14,6 +14,20 @@ def vendor_path(*parts: str) -> Path:
     return Path(__file__).resolve().parent.parent.parent.joinpath("vendor", *parts)
 
 
+def create_cpu_session(model_path: Path):
+    """Create a CPU-only ONNX Runtime InferenceSession with standard threading."""
+    import onnxruntime as ort
+
+    options = ort.SessionOptions()
+    options.intra_op_num_threads = 4
+    options.inter_op_num_threads = 1
+    return ort.InferenceSession(
+        str(model_path),
+        options,
+        providers=["CPUExecutionProvider"],
+    )
+
+
 class OCREngine(Protocol):
     """Common interface implemented by all MathClip OCR engines."""
 
