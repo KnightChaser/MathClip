@@ -49,6 +49,7 @@ class ModelManagerDialog(QDialog):
         self._store = store
         self._worker: ModelDownloadWorker | None = None
         self._active_download_id: str | None = None
+        self._active_download_state: ModelState | None = None
         self._rows: dict[str, dict[str, QWidget]] = {}
 
         scroll = QScrollArea(self)
@@ -142,7 +143,7 @@ class ModelManagerDialog(QDialog):
             widgets = self._rows[entry.model_id]
             state = self._store.status(entry)
             if downloading and self._active_download_id == entry.model_id:
-                state = ModelState.DOWNLOADING
+                state = self._active_download_state or ModelState.DOWNLOADING
             widgets["status"].setText(_STATE_LABELS[state])
 
             install_btn: QPushButton = widgets["install"]  # type: ignore[assignment]
@@ -174,6 +175,7 @@ class ModelManagerDialog(QDialog):
         if self._worker is not None and self._worker.isRunning():
             return
         self._active_download_id = entry.model_id
+        self._active_download_state = ModelState.DOWNLOADING
         self._progress.setRange(0, entry.total_size)
         self._progress.setValue(0)
         self._progress.setVisible(True)
@@ -201,6 +203,8 @@ class ModelManagerDialog(QDialog):
             self._progress.setValue(min(downloaded, total))
 
     def _on_state_changed(self, model_id: str, state: ModelState) -> None:
+        if model_id == self._active_download_id:
+            self._active_download_state = state
         if model_id in self._rows:
             self._rows[model_id]["status"].setText(_STATE_LABELS[state])
             if state == ModelState.VERIFYING:
@@ -219,6 +223,7 @@ class ModelManagerDialog(QDialog):
 
     def _on_finished(self) -> None:
         self._active_download_id = None
+        self._active_download_state = None
         self._progress.setVisible(False)
         self._worker = None
         self._refresh_rows()

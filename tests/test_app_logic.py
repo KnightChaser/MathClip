@@ -129,6 +129,33 @@ class ReviewWindowLogicTests(unittest.TestCase):
         window._preview_timer.start.assert_called_once()
         window._sync_controls.assert_called_once()
 
+    def test_model_manager_refresh_preserves_verifying_state(self):
+        from mathclip.models import ModelState, load_catalog
+        from mathclip.ui.model_manager import ModelManagerDialog
+
+        optional = next(e for e in load_catalog() if not e.bundled)
+        dialog = ModelManagerDialog.__new__(ModelManagerDialog)
+        dialog._catalog = (optional,)
+        dialog._store = MagicMock()
+        dialog._store.status.return_value = ModelState.NOT_INSTALLED
+        dialog._worker = MagicMock()
+        dialog._worker.isRunning.return_value = True
+        dialog._active_download_id = optional.model_id
+        dialog._active_download_state = ModelState.DOWNLOADING
+        dialog._status = MagicMock()
+        row = {
+            "status": MagicMock(),
+            "install": MagicMock(),
+            "cancel": MagicMock(),
+            "remove": MagicMock(),
+        }
+        dialog._rows = {optional.model_id: row}
+
+        dialog._on_state_changed(optional.model_id, ModelState.VERIFYING)
+        dialog._refresh_rows()
+
+        row["status"].setText.assert_called_with("Verifying…")
+
 
 if __name__ == "__main__":
     unittest.main()
