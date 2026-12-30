@@ -35,7 +35,7 @@ QLabel[statusState="error"] {
     color: #b91c1c;
     font-weight: 600;
 }
-QLabel#originalView {
+QWidget#originalView {
     background-color: #f1f5f9;
     color: #334155;
     border: none;
@@ -240,7 +240,7 @@ QLabel[statusState="error"] {
     color: #f87171;
     font-weight: 600;
 }
-QLabel#originalView {
+QWidget#originalView {
     background-color: #1f2937;
     color: #cbd5e1;
     border: none;

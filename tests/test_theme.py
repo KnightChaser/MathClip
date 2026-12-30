@@ -16,3 +16,7 @@ class ThemeTests(unittest.TestCase):
         self.assertTrue(light.strip())
         self.assertTrue(dark.strip())
         self.assertNotEqual(light, dark)
+        self.assertIn("QWidget#originalView", light)
+        self.assertIn("QWidget#originalView", dark)
+        self.assertNotIn("QLabel#originalView", light)
+        self.assertNotIn("QLabel#originalView", dark)
